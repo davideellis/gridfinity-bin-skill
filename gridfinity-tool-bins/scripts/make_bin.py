@@ -1,0 +1,493 @@
+#!/usr/bin/env python3
+"""Build a Gridfinity bin with tool-shaped pockets from traced outlines.
+
+    python make_bin.py CONFIG.json --out DIR [--fit-test]
+
+CONFIG.json:
+{
+  "name": "wrenches-metric",           # file name stem
+  "label": "Metric wrenches",          # label text; omit for tool names, "" for none
+  "tools": [
+    {"trace": "trace.json", "id": 0, "name": "10 mm wrench",
+     "depth": 6,                       # pocket depth (mm)
+     "thickness": 6,                   # optional, for parallax; defaults to depth
+     "shape": "flat",                  # "flat" (straight sides) or "round" (default)
+     "notch": true, "rotate": 0}       # optional per-tool overrides
+  ],
+  "clearance": 1.0, "two_color": true, "label_text": true, "finger_notch": true,
+  "units": null, "height_units": null, "max_units": null
+}
+"""
+import argparse
+import json
+import math
+import os
+import sys
+import numpy as np
+from shapely.geometry import Point, LineString, Polygon, box
+from shapely.ops import unary_union
+from shapely import affinity
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import (GRID, BIN_GAP, HEIGHT_UNIT, OUTER_R, BASE_H, FOOT_STEPS, INLAY_T,
+                    rounded_rect, extrude, frustum, text_geom, correct_parallax, smooth_outline, local_radius, correct_parallax_variable, write_3mf,
+                    write_stl, ensure_dir, safe_name, polys_of, geom_patch)
+from manifold3d import Manifold
+
+DEFAULTS = {"clearance": 1.0, "two_color": True, "label_text": True, "finger_notch": True,
+            "wall": 2.5, "spacing": 3.0, "notch_radius": 10.0, "floor_min": 1.2,
+            "label_strip": 12.0, "smooth": 4.0, "split": False, "layout": "rows", "notch_position": None, "label_place": "auto", "label_height": 6.0, "units": None, "height_units": None,
+            "height_mm": None, "max_units": None}
+BED_SINGLE, BED_DUAL = (256.0, 256.0), (235.5, 256.0)  # Bambu X2D; dual-nozzle width is narrower
+
+
+def load_tool(t, cfg, base_dir, notes):
+    path = t["trace"] if os.path.isabs(t["trace"]) else os.path.join(base_dir, t["trace"])
+    tr = json.load(open(path))
+    tool = next(x for x in tr["tools"] if x["id"] == t.get("id", 0))
+    depth = float(t["depth"])
+    thick = float(t.get("thickness", depth))
+    pts = np.asarray(tool["outline_mm"], float)
+    if t.get("shape", "round") == "flat":
+        heights = np.full(len(pts), thick)          # straight sides: top edge at full thickness
+    else:
+        # round parts: the silhouette edge sits at the local radius (a thin shaft barely
+        # needs correcting, a fat handle a lot), never above half the stated thickness
+        heights = np.minimum(local_radius(pts), thick / 2)
+    if tr["camera"].get("f35_source") == "assumed":
+        heights = heights * 0.5  # camera height is uncertain: under-correct (looser) rather than risk too tight
+        notes.append(f"{t.get('name', 'tool')}: lens unknown, parallax correction halved (fit may be a bit loose).")
+    outline = correct_parallax_variable(pts, tr["camera"], heights)
+    sm = float(t.get("smooth", cfg["smooth"]))
+    if sm > 0:  # after the parallax step, which can leave small kinks of its own
+        outline = smooth_outline(np.asarray(outline.exterior.coords)[:-1], sigma=sm)
+    removed = (tool["area_mm2"] - outline.area) / max(tool["area_mm2"], 1) * 100
+    pocket = outline.buffer(cfg["clearance"], quad_segs=16).simplify(0.03)
+    pocket = Polygon(pocket.exterior.coords)  # no islands inside a pocket
+    # orient: long axis along x, then any manual extra rotation
+    mrr = pocket.minimum_rotated_rectangle
+    xy = np.asarray(mrr.exterior.coords)[:4]
+    e = [xy[1] - xy[0], xy[2] - xy[1]]
+    long_e = max(e, key=np.linalg.norm)
+    ang = -math.degrees(math.atan2(long_e[1], long_e[0])) + float(t.get("rotate", 0))
+    c = pocket.centroid
+    pocket = affinity.rotate(affinity.translate(pocket, -c.x, -c.y), ang, origin=(0, 0))
+    if not t.get("rotate"):
+        # The smallest box around a tool is skewed by lopsided handles, which leaves
+        # screwdrivers a degree or few off straight. Straighten on the tool's centreline
+        # instead: the line through the middle of every cross-section, tip to handle end.
+        tilt, scatter = centreline_tilt(pocket)
+        if abs(tilt) < 8 and scatter < 3.0:
+            pocket = affinity.rotate(pocket, -tilt, origin=(0, 0))
+    # point every tool the same way: heavier end (handle, head) to the right
+    b = pocket.bounds
+    mid = (b[0] + b[2]) / 2
+    left = pocket.intersection(box(b[0] - 1, b[1] - 1, mid, b[3] + 1)).area
+    if left > pocket.area - left and not t.get("rotate"):
+        pocket = affinity.rotate(pocket, 180, origin=(0, 0))
+    notch = None
+    if t.get("notch", cfg["finger_notch"]):
+        r = cfg["notch_radius"]
+        minx, miny, maxx, maxy = pocket.bounds
+        cx = pocket.centroid.x
+        hit = pocket.intersection(LineString([(cx, miny - 1), (cx, maxy + 1)]))
+        ytop = hit.bounds[3] if not hit.is_empty else maxy
+        notch = Point(cx, ytop - r * 0.3).buffer(r, quad_segs=24)
+        npos = t.get("notch_position") or cfg["notch_position"] or (
+            "end" if cfg["layout"] == "nest" else "side")
+        if npos == "end":
+            # scoop at the handle end, so the sides stay clear for nesting neighbours
+            hit = pocket.intersection(LineString([(maxx - 3, miny - 1), (maxx - 3, maxy + 1)]))
+            ymid = (hit.bounds[1] + hit.bounds[3]) / 2 if not hit.is_empty else pocket.centroid.y
+            notch = Point(maxx - r * 0.3, ymid).buffer(r, quad_segs=24)
+    foot = unary_union([pocket] + ([notch] if notch is not None else []))
+    return {"name": t.get("name", f"tool {tool['id']}"), "depth": depth, "pocket": pocket,
+            "notch": notch, "foot": foot, "parallax_trim_pct": round(removed, 1),
+            "size": [round(tool["length_mm"], 1), round(tool["width_mm"], 1)]}
+
+
+def centreline_tilt(poly, step=1.0):
+    """Angle (deg) of the line fitted through the midpoints of vertical slices of a roughly
+    horizontal shape, and how far (mm, std) those midpoints stray from it."""
+    b = poly.bounds
+    mids = []
+    for x in np.arange(b[0] + 3, b[2] - 3, step):
+        seg = poly.intersection(LineString([(x, b[1] - 1), (x, b[3] + 1)]))
+        if not seg.is_empty:
+            mids.append((x, (seg.bounds[1] + seg.bounds[3]) / 2))
+    if len(mids) < 10:
+        return 0.0, 99.0
+    m = np.array(mids)
+    k, c = np.polyfit(m[:, 0], m[:, 1], 1)
+    return math.degrees(math.atan(k)), float((m[:, 1] - (k * m[:, 0] + c)).std())
+
+
+def shelf_pack(items, usable_w, spacing):
+    """Rows left-to-right; returns (placements, total_w, total_h) or None if too wide."""
+    order = sorted(range(len(items)), key=lambda i: -(items[i].bounds[3] - items[i].bounds[1]))
+    rows, cur, x, rh = [], [], 0.0, 0.0
+    for i in order:
+        b = items[i].bounds
+        w, h = b[2] - b[0], b[3] - b[1]
+        if w > usable_w + 1e-6:
+            return None
+        if cur and x + spacing + w > usable_w:
+            rows.append((cur, rh)); cur, x, rh = [], 0.0, 0.0
+        cur.append((i, x if not cur else x + spacing, w, h))
+        x = (x if len(cur) == 1 else x + spacing) + w
+        rh = max(rh, h)
+    if cur:
+        rows.append((cur, rh))
+    place, y = {}, 0.0
+    total_w = 0.0
+    for k, (row, rh) in enumerate(rows):
+        if k:
+            y += spacing
+        for i, x0, w, h in row:
+            place[i] = (x0, y + (rh - h) / 2)
+            total_w = max(total_w, x0 + w)
+        y += rh
+    return place, total_w, y
+
+
+def plan_layout(tools, cfg):
+    inner = lambda n: n * GRID - BIN_GAP - 2 * cfg["wall"]
+    label_h = cfg["label_strip"] if cfg["label_on"] else 0.0
+    bed = BED_DUAL if cfg["two_color"] else BED_SINGLE
+    max_u = cfg["max_units"] or [int((bed[0] + BIN_GAP) // GRID), int((bed[1] + BIN_GAP) // GRID)]
+    if cfg["split"]:
+        max_u = [12, max_u[1]]  # long along x; cut into printable pieces afterwards
+    best = None
+    for rot in (0, 90):
+        items = [affinity.rotate(t["foot"], rot, origin=(0, 0)) for t in tools]
+        for nx in range(1, max_u[0] + 1):
+            if cfg["units"] and nx != cfg["units"][0]:
+                continue
+            res = shelf_pack(items, inner(nx), cfg["spacing"])
+            if not res:
+                continue
+            place, tw, th = res
+            ny = max(1, math.ceil((th + label_h + 2 * cfg["wall"] + BIN_GAP) / GRID - 1e-9))
+            if cfg["units"]:
+                if ny > cfg["units"][1]:
+                    continue
+                ny = cfg["units"][1]
+            if ny > max_u[1]:
+                continue
+            score = (nx * ny, abs(nx - ny))
+            if best is None or score < best[0]:
+                best = (score, rot, nx, ny, place, tw, th, items)
+    if best is None:
+        longest = max(tools, key=lambda t: t["foot"].bounds[2] - t["foot"].bounds[0])
+        L = longest["foot"].bounds[2] - longest["foot"].bounds[0]
+        lim = max(max_u) * GRID - BIN_GAP - 2 * cfg["wall"]
+        why = (f"'{longest['name']}' needs {L:.0f} mm but the longest pocket a {max(max_u)}-unit bin can hold "
+               f"is {lim:.0f} mm" if L > lim else "together they need more area than one bin")
+        hint = ("This tool is longer than the printer can make in one bin." if L > lim else
+                "Split the tools into two bins" + (", or set two_color false for a 6-unit width." if cfg["two_color"] else "."))
+        sys.exit(f"ERROR: doesn't fit in one bin within the bed limit ({max_u[0]}x{max_u[1]} units): {why}. {hint}")
+    _, rot, nx, ny, place, tw, th, items = best
+    W, H = nx * GRID - BIN_GAP, ny * GRID - BIN_GAP
+    # centre the packed block in the area below the label strip
+    x0 = -W / 2 + cfg["wall"] + (inner(nx) - tw) / 2
+    area_h = H - 2 * cfg["wall"] - label_h
+    y0 = -H / 2 + cfg["wall"] + (area_h - th) / 2
+    placed = []
+    for i, t in enumerate(tools):
+        b = items[i].bounds
+        dx, dy = x0 + place[i][0] - b[0], y0 + place[i][1] - b[1]
+        mv = lambda g: None if g is None else affinity.translate(affinity.rotate(g, rot, origin=(0, 0)), dx, dy)
+        placed.append({**t, "pocket": mv(t["pocket"]), "notch": mv(t["notch"]), "foot": mv(t["foot"])})
+    return nx, ny, W, H, placed
+
+
+def plan_nested(tools, cfg):
+    """Alternate the tools end for end and slide each one up against the last, so a handle
+    sits beside its neighbour's shaft. Much narrower than rows of bounding boxes for
+    screwdrivers, files, punches and other tools with a fat end and a thin end."""
+    inner = lambda n: n * GRID - BIN_GAP - 2 * cfg["wall"]
+    label_h = cfg["label_strip"] if cfg["label_on"] else 0.0
+    bed = BED_DUAL if cfg["two_color"] else BED_SINGLE
+    cap = [int((bed[0] + BIN_GAP) // GRID), int((bed[1] + BIN_GAP) // GRID)]
+    gap = cfg["spacing"]
+    length = max(t["foot"].bounds[2] - t["foot"].bounds[0] for t in tools)
+    n_len = max(1, math.ceil((length + 2 * cfg["wall"] + BIN_GAP) / GRID - 1e-9))
+    if cfg["units"]:
+        n_len = max(n_len, cfg["units"][0])
+    L = inner(n_len)
+
+    def stack(order, first_rot):
+        placed_feet, moves = [], {}
+        for i, ti in enumerate(order):
+            rot = (first_rot + (180 if i % 2 else 0)) % 360
+            f = affinity.rotate(tools[ti]["foot"], rot, origin=(0, 0))
+            b = f.bounds
+            # handle-right tools hug the right wall, flipped ones the left wall
+            dx = (L / 2 - b[2]) if rot == 0 else (-L / 2 - b[0])
+            g = affinity.translate(f, dx, 0)
+            if not placed_feet:
+                dy = -g.bounds[1]
+            else:
+                done = unary_union(placed_feet)
+                hi = done.bounds[3] - g.bounds[1] + gap   # clearly clear of everything placed
+                lo = done.bounds[1] - g.bounds[1]          # level with the first tool
+                # largest move down that still keeps `gap` from every placed tool
+                while hi - lo > 0.1:
+                    mid = (hi + lo) / 2
+                    if affinity.translate(g, 0, mid).distance(done) >= gap:
+                        hi = mid
+                    else:
+                        lo = mid
+                dy = hi
+            placed_feet.append(affinity.translate(g, 0, dy))
+            moves[ti] = (rot, dx, dy)
+        bb = unary_union(placed_feet).bounds
+        return bb[3] - bb[1], [moves[i] for i in range(len(tools))], bb
+
+    import itertools
+    orders = list(itertools.permutations(range(len(tools)))) if len(tools) <= 6 else [tuple(range(len(tools)))]
+    best = min((stack(o, r) for o in orders for r in (0, 180)), key=lambda x: x[0])
+    _, moves, allb = best
+    across = allb[3] - allb[1]
+    n_across = max(1, math.ceil((across + label_h + 2 * cfg["wall"] + BIN_GAP) / GRID - 1e-9))
+    if label_h and cfg["label_place"] == "auto":
+        n_free = max(1, math.ceil((across + 2 * cfg["wall"] + BIN_GAP) / GRID - 1e-9))
+        if n_free < n_across:
+            # the label strip would cost a whole unit: put the text in a free spot instead
+            n_across, label_h = n_free, 0.0
+            cfg["label_free"] = True
+    if cfg["units"]:
+        n_across = max(n_across, cfg["units"][1])
+    # long axis along x if it fits the bed that way, otherwise along y
+    along_x = n_len <= cap[0] and n_across <= cap[1]
+    if cfg["split"]:
+        along_x = True  # laid out along x and cut into pieces at grid lines afterwards
+        if n_across > cap[1]:
+            sys.exit(f"ERROR: nested layout is {n_across} units across, more than the bed allows.")
+    elif not along_x and not (n_len <= cap[1] and n_across <= cap[0]):
+        sys.exit(f"ERROR: nested layout needs {n_len}x{n_across} units, more than the bed allows.")
+    W, H = n_len * GRID - BIN_GAP, n_across * GRID - BIN_GAP
+    y0 = -H / 2 + cfg["wall"] + ((H - 2 * cfg["wall"] - label_h) - across) / 2 - allb[1]
+    placed = []
+    for t, (rot, dx, dy) in zip(tools, moves):
+        def mv(g, rot=rot, dx=dx, dy=dy):
+            if g is None:
+                return None
+            g = affinity.translate(affinity.rotate(g, rot, origin=(0, 0)), dx, dy + y0)
+            return g if along_x else affinity.rotate(g, 90, origin=(0, 0))
+        placed.append({**t, "pocket": mv(t["pocket"]), "notch": mv(t["notch"]), "foot": mv(t["foot"])})
+    if along_x:
+        return n_len, n_across, W, H, placed, 0
+    return n_across, n_len, H, W, placed, 90
+
+
+def free_label(text, W, H, placed, cfg, clear=2.0, region=None):
+    """Biggest label text that fits in an empty part of the bin top (either direction).
+    `region` limits the search, e.g. to one piece of a split bin so text never crosses a joint."""
+    inner = rounded_rect(W - 2 * cfg["wall"], H - 2 * cfg["wall"], 1.0)
+    if region is not None:
+        inner = inner.intersection(region.buffer(-cfg["wall"]))
+    busy = unary_union([t["foot"] for t in placed]).buffer(clear)
+    for cap in np.arange(cfg["label_height"], 3.4, -0.5):
+        for ang in ((90, 0) if H > W else (0, 90)):
+            g = affinity.rotate(text_geom(text, cap, 0, 0), ang, origin=(0, 0))
+            gb = g.bounds
+            bw, bh = gb[2] - gb[0], gb[3] - gb[1]
+            ib = inner.bounds
+            best = None
+            for x in np.arange(ib[0] + bw / 2, ib[2] - bw / 2, 1.5):
+                for y in np.arange(ib[1] + bh / 2, ib[3] - bh / 2, 1.5):
+                    r = box(x - bw / 2 - 1, y - bh / 2 - 1, x + bw / 2 + 1, y + bh / 2 + 1)
+                    if inner.contains(r) and not r.intersects(busy):
+                        # prefer spots far from the pockets (most room around the text)
+                        d = r.distance(unary_union([t["foot"] for t in placed]))
+                        if best is None or d > best[0]:
+                            best = (d, x, y)
+            if best:
+                return affinity.translate(g, best[1] - (gb[0] + gb[2]) / 2, best[2] - (gb[1] + gb[3]) / 2)
+    return None
+
+
+def bin_body(nx, ny, top):
+    parts = []
+    for i in range(nx):
+        for j in range(ny):
+            cx, cy = (i - (nx - 1) / 2) * GRID, (j - (ny - 1) / 2) * GRID
+            # the foot profile only ever widens, so each foot is one convex hull; the top ring
+            # is inset 0.01 mm so it sits strictly inside the block above (no touching edges)
+            pts = []
+            for k, (z, w, r) in enumerate(FOOT_STEPS):
+                w -= 0.02 if k == len(FOOT_STEPS) - 1 else 0.0
+                ring = rounded_rect(w, w, r, cx, cy)
+                pts += [(x, y, z) for x, y in ring.exterior.coords]
+            parts.append(Manifold.hull_points(pts))
+    W, H = nx * GRID - BIN_GAP, ny * GRID - BIN_GAP
+    parts.append(extrude(rounded_rect(W, H, OUTER_R), BASE_H - 0.05, top))
+    return Manifold.batch_boolean(parts, __import__("manifold3d").OpType.Add)
+
+
+def preview(path, W, H, placed, label_geom, cfg, title, pieces=None):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(6, 6 * H / W + 0.6))
+    for pc in (pieces or [{"outline": rounded_rect(W, H, OUTER_R)}]):
+        ax.add_patch(geom_patch(pc["outline"], fc="#d9d9d9", ec="#555", lw=1))
+    acc = "#e8692a" if cfg["two_color"] else "#9a9a9a"
+    for t in placed:
+        ax.add_patch(geom_patch(t["foot"], fc=acc, ec="#333", lw=0.6))
+        b = t["pocket"].bounds
+        ax.text((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, f"{t['name']}\n{t['depth']:g} mm deep",
+                ha="center", va="center", fontsize=7, color="white" if cfg["two_color"] else "black")
+    if label_geom is not None and not label_geom.is_empty:
+        ax.add_patch(geom_patch(label_geom, fc=acc if cfg["two_color"] else "#444", ec="none"))
+    ax.set_title(title, fontsize=9)
+    ax.set_xlim(-W / 2 - 3, W / 2 + 3); ax.set_ylim(-H / 2 - 3, H / 2 + 3)
+    ax.set_aspect("equal"); ax.axis("off")
+    fig.tight_layout(); fig.savefig(path, dpi=130); plt.close(fig)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("config")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--fit-test", action="store_true", help="also write thin fit-check rings per tool")
+    a = ap.parse_args()
+    raw = json.load(open(a.config))
+    cfg = {**DEFAULTS, **{k: v for k, v in raw.items() if k != "tools"}}
+    base_dir = os.path.dirname(os.path.abspath(a.config))
+    ensure_dir(a.out)
+    notes = []
+
+    tools = [load_tool(t, cfg, base_dir, notes) for t in raw["tools"]]
+    label = raw.get("label")
+    if label is None:
+        label = ", ".join(t["name"] for t in tools)
+    cfg["label_on"] = bool(cfg["label_text"] and label)
+
+    label_rot = 0
+    if cfg["layout"] == "nest":
+        nx, ny, W, H, placed, label_rot = plan_nested(tools, cfg)
+    else:
+        nx, ny, W, H, placed = plan_layout(tools, cfg)
+    floor_extra = INLAY_T if cfg["two_color"] else 0.0
+    need_top = BASE_H + cfg["floor_min"] + floor_extra + max(t["depth"] for t in placed)
+    if cfg["height_mm"]:
+        top = float(cfg["height_mm"])
+    elif cfg["height_units"]:
+        top = cfg["height_units"] * HEIGHT_UNIT
+    else:
+        top = math.ceil(need_top / HEIGHT_UNIT - 1e-9) * HEIGHT_UNIT
+    if top < need_top - 1e-6:
+        sys.exit(f"ERROR: bin height {top} mm is too short for the deepest pocket (needs {need_top:.1f} mm).")
+
+    # ---- what gets cut out of the bin and what becomes the 2nd colour (whole-bin coordinates)
+    cuts, accents = [], []
+    for t in placed:
+        cut = unary_union([t["pocket"]] + ([t["notch"]] if t["notch"] is not None else []))
+        z = top - t["depth"]
+        cuts.append(extrude(cut, z, top + 1))
+        if cfg["two_color"]:
+            cuts.append(extrude(cut, z - INLAY_T, z + 0.01))
+            accents.append(extrude(cut, z - INLAY_T, z))
+
+    # ---- pieces: one bin, or a long bin cut at grid lines into printable pieces
+    bed = BED_DUAL if cfg["two_color"] else BED_SINGLE
+    cap = int((bed[0] + BIN_GAP) // GRID)
+    k = math.ceil(nx / cap) if cfg["split"] else 1
+    sizes = [nx // k + (1 if i < nx % k else 0) for i in range(k)]
+    pieces, c0 = [], 0
+    for n in sizes:
+        cx = ((c0 + (n - 1) / 2) - (nx - 1) / 2) * GRID
+        pieces.append({"n": n, "cx": cx, "outline": rounded_rect(n * GRID - BIN_GAP, H, OUTER_R, cx, 0)})
+        c0 += n
+
+    label_geom = None
+    if cfg["label_on"]:
+        p0 = max(pieces, key=lambda p: p["n"])  # the label goes on the biggest piece
+        if cfg.get("label_free"):
+            label_geom = free_label(label, W, H, placed, cfg,
+                                    region=p0["outline"] if len(pieces) > 1 else None)
+            if label_geom is None:
+                notes.append("No free spot big enough for the label text; left it off.")
+                label_geom = Polygon()
+        elif label_rot == 90:
+            # nested layout turned to run front-to-back: the strip it reserved is now on the
+            # left side (-x), so the text runs along that edge
+            strip_c = -W / 2 + cfg["wall"] + cfg["label_strip"] / 2
+            label_geom = affinity.rotate(text_geom(label, cfg["label_height"], 0, 0,
+                                                   max_width=H - 2 * cfg["wall"] - 6), 90, origin=(0, 0))
+            label_geom = affinity.translate(label_geom, strip_c, 0)
+        else:
+            strip_cy = H / 2 - cfg["wall"] - cfg["label_strip"] / 2
+            label_geom = text_geom(label, cfg["label_height"], p0["cx"], strip_cy,
+                                   max_width=p0["n"] * GRID - BIN_GAP - 2 * cfg["wall"] - 6)
+        depth = INLAY_T if cfg["two_color"] else 0.8
+        if not label_geom.is_empty:
+            cuts.append(extrude(label_geom, top - depth, top + 1))
+            if cfg["two_color"]:
+                accents.append(extrude(label_geom, top - INLAY_T, top))
+
+    OpAdd = __import__("manifold3d").OpType.Add
+    cut_all = Manifold.batch_boolean(cuts, OpAdd)
+    acc_all = Manifold.batch_boolean(accents, OpAdd) if accents else None
+    stem = safe_name(raw.get("name") or label or "bin")
+    files, total_vol = [], 0.0
+    for i, p in enumerate(pieces):
+        body = bin_body(p["n"], ny, top).translate((p["cx"], 0, 0)) - cut_all
+        parts = [("bin", body)]
+        if acc_all is not None:
+            acc = acc_all ^ extrude(p["outline"], -1, top + 1)
+            if not acc.is_empty():
+                parts.append(("accent", acc))
+        name = stem if k == 1 else f"{stem}_part{i + 1}of{k}"
+        out3mf = os.path.join(a.out, name + ".3mf")
+        # each piece is centred on the origin in its own file
+        parts = [(pn, m.translate((-p["cx"], 0, 0))) for pn, m in parts]
+        write_3mf(out3mf, parts, name)
+        write_stl(os.path.join(a.out, name + "_bin.stl"), parts[0][1])
+        if len(parts) > 1:
+            write_stl(os.path.join(a.out, name + "_accent.stl"), parts[1][1])
+        files.append({"file": out3mf, "units": [p["n"], ny]})
+        total_vol += body.volume()
+    out3mf = files[0]["file"]
+
+    if a.fit_test:
+        for t in placed:
+            ring = t["pocket"].buffer(4.0).difference(t["pocket"])
+            rb = ring.bounds
+            if max(rb[2] - rb[0], rb[3] - rb[1]) > max(bed) - 5 and min(rb[2] - rb[0], rb[3] - rb[1]) > min(bed) - 5:
+                notes.append(f"{t['name']}: fit-test ring is too big for the bed, skipped.")
+                continue
+            if max(rb[2] - rb[0], rb[3] - rb[1]) > max(bed) - 5:
+                notes.append(f"{t['name']}: fit-test ring is longer than the bed, skipped (check the fit on the bin itself).")
+                continue
+            write_stl(os.path.join(a.out, f"fit_test_{safe_name(t['name'])}.stl"), extrude(ring, 0, 1.6))
+
+    title = f"{label or stem}  |  {nx}x{ny} units, {top:g} mm tall ({top / HEIGHT_UNIT:g}u)"
+    if k > 1:
+        title += "  |  printed as " + " + ".join(f"{p['n']}x{ny}" for p in pieces)
+    pv_placed, pv_label, pv_pieces, pW, pH = placed, label_geom, (pieces if k > 1 else None), W, H
+    if cfg.get("orient") == "vertical" and W > H:
+        r90 = lambda g: None if g is None else affinity.rotate(g, -90, origin=(0, 0))
+        pv_placed = [{**t, "pocket": r90(t["pocket"]), "notch": r90(t["notch"]), "foot": r90(t["foot"])}
+                     for t in placed]
+        pv_label = r90(label_geom) if label_geom is not None else None
+        pv_pieces = [{**pc, "outline": r90(pc["outline"])} for pc in pv_pieces] if pv_pieces else None
+        pW, pH = H, W
+        title = title.replace(f"{nx}x{ny} units", f"{ny}x{nx} units").replace(
+            " + ".join(f"{p['n']}x{ny}" for p in pieces), " + ".join(f"{ny}x{p['n']}" for p in pieces))
+    preview(os.path.join(a.out, stem + "_preview.png"), pW, pH, pv_placed, pv_label, cfg, title, pv_pieces)
+    summary = {"file": out3mf, "pieces": files, "units": [nx, ny], "outer_mm": [round(W, 1), round(H, 1)],
+               "height_mm": top, "height_units": round(top / HEIGHT_UNIT, 2),
+               "two_color": cfg["two_color"], "parts": [p[0] for p in parts],
+               "volume_cm3": round(total_vol / 1000, 1),
+               "tools": [{"name": t["name"], "depth": t["depth"], "traced_size_mm": t["size"],
+                          "parallax_trim_pct": t["parallax_trim_pct"]} for t in placed],
+               "notes": notes}
+    json.dump(summary, open(os.path.join(a.out, stem + "_summary.json"), "w"), indent=1)
+    print(json.dumps(summary, indent=1))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,197 @@
+---
+name: gridfinity-tool-bins
+description: Turn phone photos of hand tools into 3D-printable Gridfinity bins with tool-shaped pockets (shadow-board / foam-cutout style), two-colour for a Bambu X2D. Use whenever the user sends a photo of tools on their reference plate, asks for a Gridfinity bin, insert or holder for a specific tool, wants to organize a toolbox drawer with printed bins, or asks to (re)print the photo reference plate, even if they don't say "Gridfinity".
+---
+
+# Gridfinity tool bins from phone photos
+
+The user photographs tools lying on a 3D-printed reference plate. You trace the
+outlines at true scale, then generate a Gridfinity bin with a pocket for each tool
+and send back a print-ready 3MF.
+
+Pipeline: `make_plate.py` (one-time) → photo → `trace_tools.py` → `make_bin.py` → send files.
+
+## The user's setup (their defaults)
+
+- Printer: **Bambu Lab X2D** (256 × 256 mm bed, two nozzles; 235.5 mm usable width when a print uses both).
+- Already has Gridfinity baseplates: make bins only, no baseplates.
+- Bin defaults: **finger notch on**, **label text in the 2nd colour**, **pocket floor in the 2nd colour**,
+  no stacking lip, no magnet holes. Clearance **1.0 mm** around each outline.
+- Pocket depth: **ask per tool**. Layout: one tool per bin or several in one bin, as they ask.
+
+Honour any change they ask for in a given request; these are only the defaults.
+
+## Install (each new session)
+
+```bash
+pip install --break-system-packages -q opencv-python-headless shapely manifold3d numpy matplotlib pillow
+```
+(ArUco detection is in standard OpenCV ≥ 4.7.)
+
+Scripts live in this skill's `scripts/` folder; call them by absolute path. Work in a
+folder such as `./gridfinity/<bin-name>/` and send the user the results with your
+file-sending tool.
+
+## One-time: the reference plate
+
+```bash
+python scripts/make_plate.py --out plate --variant both
+```
+Produces, for each colour variant, `reference_plate_main_*.3mf` (200 × 200 × 2 mm, 206 mm with its dovetail tabs, leaving room for the X2D purge tower)
+and `reference_plate_extension_*.3mf` (clips onto the right edge, for tools over ~190 mm; up to ~390 mm with it), plus STLs and a preview.
+
+- **light**: white plate, black markers. Use for dark, painted or black-oxide tools.
+- **dark**: black plate, white marker pads. Use for chrome, bright or light-coloured tools.
+
+Printing tips to give the user: each 3MF opens in Bambu Studio as one object with two parts, `plate`
+(filament 1) and `markers` (filament 2, pre-assigned), so the user only needs their base colour
+in slot 1 and the contrast colour in slot 2. The markers are 0.6 mm flush inlays, so use 0.2 mm
+layers or finer. Print the plate flat with no supports, and let it cool on the bed so it stays flat
+(flatness matters more than anything else for accuracy).
+Markers 16–21 are on the main plate and 24–29 on the extension. With both pieces in a photo, the
+tracer fits each plate separately and joins them along the seam, because the two pieces rarely lie
+in exactly one plane; `extension_pose` in trace.json reports how the extension sat, so the script knows which pieces are in a photo.
+
+## Photo guide (send this to the user when needed, in your own words)
+
+- Put the plate on a flat surface and lay the tools flat in the **open band between the front and back
+  rows of marker squares**, at least 5 mm from every marker and the plate edge. If a tool touches a marker zone, its outline is cut off.
+- Several tools per photo is fine, but keep them about 10 mm apart.
+- Shoot **straight down from about 1 m with 2x–3x zoom**, so the plate fills most of the frame.
+  Distance plus zoom keeps thick tools from looking bigger at the edges.
+- Use soft, even light from above. Shadows that change width around the tool make the outline wavy.
+  Two easy fixes: diffuse daylight, or the phone's flash, which throws the tool's shadow straight
+  down behind the tool where the camera can't see it.
+- Send the **original photo** (not a screenshot). The lens info in the file improves the parallax correction.
+
+## Hard-to-see tools
+
+- **Clear / transparent handles** (Xcelite-style acrylic): add `--edges` to the trace. It closes the
+  handle's faint outline into a shape and keeps it only if it joins a part found by colour (shaft,
+  ferrule). Check the preview: occasional small bumps from the plate's printed lines just make the
+  pocket a touch roomier.
+- **Thin wire** (pick hooks, needle tips): add `--wires --min-feature 0.6`. It follows dark wire out
+  from the tool, ignores the plate's faint printed lines, and then grows each tip outward (up to
+  `--tip-reach`, 10 mm) through thin bits that are brighter or greyer than the plate, which catches
+  polished tips that flash in the light. Very glary hooks can still be missed. Check that every hook tip is inside the green line, because a pocket without room for a
+  bent hook won't let the tool sit down.
+- **Best fix for shiny steel on the white plate:** lay a sheet of thin black paper or card on the
+  plate's open area (markers uncovered), put the tools on it, and retake. The script measures the
+  background from the plate area, so steel then shows up bright against black. The dark plate
+  works the same way.
+
+## Per-request workflow
+
+1. **Get the photo(s) and the tool facts.** For each tool you need: a name (used for the label),
+   the **pocket depth**, the tool's **thickness** (calipers, at its thickest point while lying flat), and
+   whether its sides are **flat** (wrenches, flat bars, hex keys, chisels) or **round**
+   (screwdriver handles, pliers grips, punches). Ask for all of it in one short message.
+   Suggest a depth if they're unsure: about the tool's thickness puts its top flush with the bin.
+   The finger notch is cut full-depth, so a deep pocket is still easy to get the tool out of.
+   Infer flat or round from the tool type yourself and only ask when it's unclear.
+2. **Trace.**
+   ```bash
+   python scripts/trace_tools.py PHOTO.jpg --out trace_1
+   ```
+   Open `trace_1/trace_preview.png` and look at it. Check that every tool has exactly one green
+   outline that hugs the tool, with no shadow or reflection included and no tool merged with another.
+   Then read the warnings in `trace.json`:
+   - *touches a marker area or the plate edge*: ask for a retake with the tool moved, or with the extension attached.
+   - *no lens info*: phone apps often strip it when a photo is sent in chat, so expect this. Ask which zoom they used and rerun with `--f35` (1x ≈ 24–26, 2x ≈ 48–52,
+     3x ≈ 77, 5x ≈ 120). Until then, `make_bin.py` halves the parallax correction, which errs loose.
+   - *low resolution*, *low contrast*, *marker fit error*: explain the fix (full-res photo, other
+     plate colour, flatter plate or less glare).
+   Tool ids are numbered largest-area first. Match them to the user's tool names from the preview
+   (lengths are printed beside each id), and confirm with the user if the mapping isn't obvious.
+   Send the preview to the user when something looks off, or on their first few runs, so they learn what a good photo looks like.
+3. **Configure the bin.** Write `bin.json` next to the trace folder:
+   ```json
+   {"name": "wrenches-10-14", "label": "Wrenches 10-14",
+    "tools": [
+      {"trace": "trace_1/trace.json", "id": 0, "name": "14 mm", "depth": 6, "thickness": 6, "shape": "flat"},
+      {"trace": "trace_1/trace.json", "id": 1, "name": "13 mm", "depth": 6, "thickness": 6, "shape": "flat"}
+    ]}
+   ```
+   Optional keys: `"clearance"` (default 1.0), `"two_color"` (true), `"label_text"` (true; or
+   `"label": ""` for no text), `"finger_notch"` (true; or per tool `"notch": false`),
+   `"units": [x, y]` to force a footprint, `"height_units"` or `"height_mm"` to force a height,
+   `"rotate"` per tool (degrees, added after auto-orientation), `"max_units"`,
+   `"split": true` for tools longer than one printable bin (about 245 mm): the bin is laid out as
+   one long bin, then cut at grid lines into pieces that each fit the bed (`<name>_partNofM.3mf`).
+   The pieces sit side by side on the baseplate and the pockets run straight across the joint.
+   `"layout": "nest"` for sets with a fat end and a thin end (screwdrivers, files, punches): tools
+   alternate end for end and slide together so each handle sits beside a neighbour's shaft. It tries
+   every order and keeps the narrowest. In nest mode the finger notch moves to the handle end
+   (`"notch_position": "end"`), and with `"label_place": "auto"` the label moves into a free spot
+   when a label strip would cost a whole extra unit. Screwdriver handles usually stand well above the
+   bin top, so `"finger_notch": false` is fine for them and nests tighter.
+   Nest and split combine: a nested set too long for the bed is cut into pieces like any split bin
+   (the free-spot label stays on one piece). `"orient": "vertical"` only turns the preview so the long
+   axis runs top to bottom, the way the user will lay it in the drawer.
+   `"smooth"` (default 4.0 mm; also per tool). Smoothing removes the photo's waviness after the
+   parallax step while keeping jaw tips and handle ends sharp. At 4 the tool sticks out of the smoothed
+   outline by at most about 0.2 mm, well inside the clearance. Use 5–6 for smoother but looser curves,
+   or 2–3 when fine detail matters.
+   Tools from different photos can share one bin: point each at its own trace file.
+4. **Build.**
+   ```bash
+   python scripts/make_bin.py bin.json --out out [--fit-test]
+   ```
+   Tools are laid lengthwise with their heavier end (handle, head) to the right, so sets line up,
+   and straightened on their centreline (not the box around them, which a lopsided handle skews by
+   a few degrees).
+   The script picks the smallest footprint that fits (trying both orientations) and the shortest
+   whole 7 mm height that leaves 1.2 mm of floor under the deepest pocket. It writes:
+   - `<name>.3mf`: one object made of two parts, `bin` and `accent` (pocket floors plus label text)
+   - `<name>_bin.stl` and `<name>_accent.stl` (fallback)
+   - `<name>_preview.png` (top view) and `<name>_summary.json`
+   - with `--fit-test`: `fit_test_<tool>.stl`, a 1.6 mm-thick ring around each pocket
+     outline that prints in minutes for checking fit before printing the full bin
+
+   Offer `--fit-test` the first time a tool type is done, or whenever the user worries about fit.
+   Look at the preview before sending: check that labels fit and pockets don't crowd the walls.
+5. **Send** the 3MF and the preview, with a one-line summary: footprint (e.g. 2×5 units), height,
+   and which part is which colour. Mention any notes from the summary.
+
+### Bambu Studio notes for the user
+- The 3MF opens as one object with two parts: `bin` on filament 1 and `accent` on filament 2.
+  The 3MF already assigns these, so normally nothing needs changing. The accent is a flush inlay, so
+  if both parts show the same colour, the second filament simply wasn't applied.
+- If the parts come in unassigned (an older Studio, or another slicer): expand the object in the
+  object list, right-click the `accent` (or `markers`) part, and choose Change filament → 2.
+- Fallback: drag both STLs (`_bin` and `_accent`) in together and answer **Yes** to "load as a
+  single object with multiple parts", then set the accent part to filament 2.
+- No supports needed. A sparse infill of about 10–15 % is fine: bins are mostly solid, so the infill saves a lot of filament.
+- The bin's base plugs into their existing baseplates. With no stacking lip, the top is flat.
+
+## Size limits and splitting
+
+- Single colour: up to 6 × 6 units. Two colour: 5 units in X (dual-nozzle width) × 6 in Y.
+  The planner tries both orientations before giving up.
+- If tools don't fit, the script stops with an error. Suggest splitting the tools into two bins, making
+  that bin single-colour (`"two_color": false`), or for one over-long tool, `"split": true`.
+
+## How accurate is it (if the user asks)
+
+The plate's printed markers give true scale. Marker fit is typically about 0.1 mm, and the script
+corrects perspective and camera tilt. The main remaining error is parallax: the top of a thick tool
+looks bigger than its base.
+`make_bin.py` removes it using the camera height worked out from the photo and the tool's
+thickness. `shape: flat` corrects every edge for the full thickness. `round` corrects each edge for the
+local half-width of the tool at that spot (capped at half the stated thickness), so a fat handle gets a
+big correction and its thin shaft almost none. That makes `round` right for screwdrivers, punches and grips. It only ever
+shrinks the sides facing away from the camera, so an outline errs loose, never tight. In synthetic tests the
+corrected outlines came out 0.2 mm larger than true on average (1.0 mm clearance is added on top).
+Real photos add some error from lighting and lens. Hence the fit test.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| "found 0/1 markers" | Plate not fully in frame, motion blur, glare on markers, or the photo is a heavily compressed screenshot |
+| Pocket edges look wavy | Raise `"smooth"` in bin.json (5–6), and retake with flash or diffuse light |
+| Outline includes a shadow | On the light plate a shadow filter runs by default and picks its own strength (`shadow_ratio` in trace.json: 0.5 strict … 0.8 loose; it loosens automatically when a strict setting would break a flash-lit steel tool into pieces). If a grey band still hugs one side, rerun with `--shadow-ratio 0.42`; if bright steel edges get cut off, use 0.7. A flash photo avoids the problem. |
+| Shiny tool partly missing | Use the dark plate; avoid direct light reflecting off the chrome |
+| Pocket too tight | Increase `"clearance"` (1.3–1.5) or switch the tool to `"shape": "round"` |
+| Pocket too loose | Decrease clearance (0.6–0.8); check the photo was from ~1 m with zoom |
+| Wrong tool matched | Tool ids are by area; re-check `trace_preview.png` labels |
