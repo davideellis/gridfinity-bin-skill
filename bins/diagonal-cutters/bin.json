@@ -1,0 +1,14 @@
+{
+ "name": "diagonal-cutters",
+ "label": "Diagonal cutters",
+ "tools": [
+  {
+   "trace": "traces/tr_photo4.json",
+   "id": 0,
+   "name": "Diagonal cutters",
+   "depth": 12,
+   "thickness": 16,
+   "shape": "round"
+  }
+ ]
+}

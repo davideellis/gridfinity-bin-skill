@@ -1,0 +1,30 @@
+{
+ "name": "drivers-stubby",
+ "label": "Stubby drivers",
+ "tools": [
+  {
+   "trace": "traces/t7.json",
+   "id": 0,
+   "name": "Ratcheting stubby",
+   "depth": 20,
+   "thickness": 35,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/t8.json",
+   "id": 0,
+   "name": "Stubby Phillips",
+   "depth": 20,
+   "thickness": 34,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/t9.json",
+   "id": 0,
+   "name": "Stubby flat",
+   "depth": 20,
+   "thickness": 34,
+   "shape": "round"
+  }
+ ]
+}

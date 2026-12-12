@@ -1,0 +1,48 @@
+{
+ "name": "small-drivers",
+ "label": "Small drivers",
+ "layout": "nest",
+ "finger_notch": false,
+ "tools": [
+  {
+   "trace": "traces/e_drivers_small.json",
+   "id": 0,
+   "name": "Torx (long)",
+   "depth": 14,
+   "thickness": 22,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/e_drivers_small.json",
+   "id": 1,
+   "name": "Torx",
+   "depth": 14,
+   "thickness": 22,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/e_drivers_small.json",
+   "id": 2,
+   "name": "Torx",
+   "depth": 14,
+   "thickness": 23,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/e_drivers_small.json",
+   "id": 3,
+   "name": "Phillips (blue)",
+   "depth": 14,
+   "thickness": 15,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/e_drivers_small.json",
+   "id": 4,
+   "name": "Stubby flat",
+   "depth": 14,
+   "thickness": 26,
+   "shape": "round"
+  }
+ ]
+}

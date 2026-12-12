@@ -1,0 +1,39 @@
+{
+ "name": "hook-picks",
+ "label": "Hook & pick set",
+ "layout": "nest",
+ "tools": [
+  {
+   "trace": "traces/w_picks3.json",
+   "id": 7,
+   "name": "Pick 1",
+   "depth": 9,
+   "thickness": 15.1,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/w_picks3.json",
+   "id": 5,
+   "name": "Pick 2",
+   "depth": 9,
+   "thickness": 14.9,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/w_picks3.json",
+   "id": 6,
+   "name": "Pick 3",
+   "depth": 9,
+   "thickness": 14.5,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/w_picks3.json",
+   "id": 4,
+   "name": "Pick 4",
+   "depth": 9,
+   "thickness": 15.4,
+   "shape": "round"
+  }
+ ]
+}

@@ -36,7 +36,7 @@ from manifold3d import Manifold
 
 DEFAULTS = {"clearance": 1.0, "two_color": True, "label_text": True, "finger_notch": True,
             "wall": 2.5, "spacing": 3.0, "notch_radius": 10.0, "floor_min": 1.2,
-            "label_strip": 12.0, "smooth": 4.0, "split": False, "layout": "rows", "notch_position": None, "label_place": "auto", "label_height": 6.0, "units": None, "height_units": None,
+            "label_strip": 12.0, "smooth": 4.0, "split": False, "layout": "rows", "notch_position": None, "label_place": "auto", "edits": [], "only_pieces": None, "label_height": 6.0, "units": None, "height_units": None,
             "height_mm": None, "max_units": None}
 BED_SINGLE, BED_DUAL = (256.0, 256.0), (235.5, 256.0)  # Bambu X2D; dual-nozzle width is narrower
 
@@ -308,6 +308,44 @@ def free_label(text, W, H, placed, cfg, clear=2.0, region=None):
     return None
 
 
+def apply_edits(placed, edits):
+    """Hand fixes after a test print, in the bin's layout coordinates (mm; x = long axis of the
+    layout before any preview turn, origin at the bin centre). Ops, each with "tool": name:
+      {"op": "add", "polygon": [[x, y], ...], "hull": false}  widen / reshape a pocket (also fills
+                                                              a stray plastic tab inside it)
+      {"op": "extend", "end": "-x" | "+x", "by": mm, "window": 12}  lengthen a tip
+      {"op": "finger_hole", "at": [x, y], "r": 10}            scoop beside the pocket
+    Returns the shapes touched, so callers can check they stay clear of seams."""
+    from shapely.geometry import MultiPoint
+    by_name = {t["name"]: t for t in placed}
+    touched = []
+    for e in edits:
+        t = by_name[e["tool"]]
+        if e["op"] == "add":
+            g = Polygon(e["polygon"])
+            if e.get("hull"):
+                g = MultiPoint(e["polygon"]).convex_hull
+            g = g.buffer(e.get("round", 0.0), quad_segs=12) if e.get("round") else g
+            t["pocket"] = Polygon(unary_union([t["pocket"], g]).exterior.coords)
+        elif e["op"] == "extend":
+            b = t["pocket"].bounds
+            w = e.get("window", 12.0)
+            sign = -1 if e["end"] == "-x" else 1
+            win = box(b[0] - 1, b[1] - 1, b[0] + w, b[3] + 1) if sign < 0 else box(b[2] - w, b[1] - 1, b[2] + 1, b[3] + 1)
+            tip = t["pocket"].intersection(win)
+            steps = np.linspace(0, e["by"], max(2, int(e["by"] / 0.25) + 1))
+            g = unary_union([affinity.translate(tip, sign * d, 0) for d in steps])
+            t["pocket"] = Polygon(unary_union([t["pocket"], g]).exterior.coords)
+        elif e["op"] == "finger_hole":
+            g = Point(*e["at"]).buffer(e.get("r", 10.0), quad_segs=24)
+            t["notch"] = g if t["notch"] is None else unary_union([t["notch"], g])
+        else:
+            raise SystemExit(f"unknown edit op {e['op']}")
+        touched.append(g)
+        t["foot"] = unary_union([t["pocket"]] + ([t["notch"]] if t["notch"] is not None else []))
+    return touched
+
+
 def bin_body(nx, ny, top):
     parts = []
     for i in range(nx):
@@ -370,6 +408,7 @@ def main():
         nx, ny, W, H, placed, label_rot = plan_nested(tools, cfg)
     else:
         nx, ny, W, H, placed = plan_layout(tools, cfg)
+    edited = apply_edits(placed, cfg["edits"])
     floor_extra = INLAY_T if cfg["two_color"] else 0.0
     need_top = BASE_H + cfg["floor_min"] + floor_extra + max(t["depth"] for t in placed)
     if cfg["height_mm"]:
@@ -433,7 +472,16 @@ def main():
     acc_all = Manifold.batch_boolean(accents, OpAdd) if accents else None
     stem = safe_name(raw.get("name") or label or "bin")
     files, total_vol = [], 0.0
+    if cfg["only_pieces"] and edited:
+        # edits must stay clear of the pieces that are NOT being reprinted
+        for i, p in enumerate(pieces):
+            if (i + 1) not in cfg["only_pieces"]:
+                near = [g for g in edited if g.distance(p["outline"]) < 1.0]
+                if near:
+                    sys.exit(f"ERROR: an edit reaches piece {i + 1}, which is not being reprinted.")
     for i, p in enumerate(pieces):
+        if cfg["only_pieces"] and (i + 1) not in cfg["only_pieces"]:
+            continue
         body = bin_body(p["n"], ny, top).translate((p["cx"], 0, 0)) - cut_all
         parts = [("bin", body)]
         if acc_all is not None:

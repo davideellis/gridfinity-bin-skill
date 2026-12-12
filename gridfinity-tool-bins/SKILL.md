@@ -164,6 +164,28 @@ in exactly one plane; `extension_pose` in trace.json reports how the extension s
 - No supports needed. A sparse infill of about 10–15 % is fine: bins are mostly solid, so the infill saves a lot of filament.
 - The bin's base plugs into their existing baseplates. With no stacking lip, the top is flat.
 
+## Fixing a bin after a test print
+
+When the user reports a fit problem ("2 mm too narrow by the bolster", "slot 3 mm short at the tip",
+"add finger holes"), rebuild from the same `bin.json` and add `"edits"` rather than re-tracing.
+The layout is deterministic, so the rebuilt bin matches the printed one apart from the edits.
+Edits use the layout's own coordinates (mm, origin at the bin centre, x along the layout's length
+before any preview turn). To find positions, load the tools with `make_bin.load_tool` and
+`plan_nested`/`plan_layout`, then read off pocket widths along x:
+
+- `{"op": "add", "tool": name, "polygon": [[x, y], ...], "hull": true, "round": 0.5}` adds area to a
+  pocket. Use it to widen a section (keep it centred on the tool's axis) and to fill a stray plastic tab.
+- `{"op": "extend", "tool": name, "end": "-x" | "+x", "by": 3}` lengthens a tip by sweeping its last 12 mm.
+- `{"op": "finger_hole", "tool": name, "at": [x, y], "r": 10}` adds a round scoop at pocket depth.
+
+For a split bin, `"only_pieces": [1]` writes only the pieces being reprinted. The script stops if
+an edit comes within 1 mm of a piece that isn't being reprinted, so the joint still matches the
+old half. Before sending, check that the seam end of the new piece matches the old one: slice both
+meshes 0.5 mm in from the seam face and compare the areas.
+
+Save each bin's `bin.json` and its trace files in the repo under `bins/<name>/`, so later fixes start
+from the exact layout that was printed.
+
 ## Size limits and splitting
 
 - Single colour: up to 6 × 6 units. Two colour: 5 units in X (dual-nozzle width) × 6 in Y.

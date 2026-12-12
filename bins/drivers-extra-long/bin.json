@@ -1,0 +1,87 @@
+{
+ "name": "drivers-extra-long-v2",
+ "label": "Long flat drivers",
+ "split": true,
+ "tools": [
+  {
+   "trace": "traces/t1.json",
+   "id": 0,
+   "name": "Flat 3/8",
+   "depth": 20,
+   "thickness": 40,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/t3.json",
+   "id": 0,
+   "name": "Flat 5/16",
+   "depth": 20,
+   "thickness": 37,
+   "shape": "round"
+  }
+ ],
+ "layout": "nest",
+ "finger_notch": false,
+ "orient": "vertical",
+ "only_pieces": [
+  1
+ ],
+ "edits": [
+  {
+   "op": "add",
+   "tool": "Flat 3/8",
+   "hull": true,
+   "round": 0.5,
+   "polygon": [
+    [
+     -46,
+     -23.6
+    ],
+    [
+     -34.5,
+     -23.6
+    ],
+    [
+     -31,
+     -19.6
+    ],
+    [
+     -31,
+     -9.3
+    ],
+    [
+     -34.5,
+     -5.3
+    ],
+    [
+     -46,
+     -5.3
+    ]
+   ]
+  },
+  {
+   "op": "extend",
+   "tool": "Flat 5/16",
+   "end": "-x",
+   "by": 3.0
+  },
+  {
+   "op": "finger_hole",
+   "tool": "Flat 3/8",
+   "at": [
+    -115,
+    9
+   ],
+   "r": 10
+  },
+  {
+   "op": "finger_hole",
+   "tool": "Flat 5/16",
+   "at": [
+    6,
+    24
+   ],
+   "r": 10
+  }
+ ]
+}

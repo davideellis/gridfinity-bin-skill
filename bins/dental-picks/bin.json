@@ -1,0 +1,39 @@
+{
+ "name": "dental-picks",
+ "label": "Dental picks",
+ "layout": "nest",
+ "tools": [
+  {
+   "trace": "traces/w_picks3.json",
+   "id": 0,
+   "name": "Dental 1",
+   "depth": 6,
+   "thickness": 9.3,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/w_picks3.json",
+   "id": 1,
+   "name": "Dental 2",
+   "depth": 6,
+   "thickness": 10.0,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/w_picks3.json",
+   "id": 3,
+   "name": "Dental 3",
+   "depth": 6,
+   "thickness": 9.5,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/w_picks3.json",
+   "id": 2,
+   "name": "Dental 4",
+   "depth": 6,
+   "thickness": 9.5,
+   "shape": "round"
+  }
+ ]
+}

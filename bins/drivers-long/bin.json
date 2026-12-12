@@ -1,0 +1,40 @@
+{
+ "name": "drivers-long",
+ "label": "Screwdrivers",
+ "tools": [
+  {
+   "trace": "traces/t2.json",
+   "id": 0,
+   "name": "Phillips #2",
+   "depth": 20,
+   "thickness": 36,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/t4.json",
+   "id": 0,
+   "name": "Flat 1/4",
+   "depth": 20,
+   "thickness": 37,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/t5.json",
+   "id": 0,
+   "name": "Flat 3/16",
+   "depth": 20,
+   "thickness": 32,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/t6.json",
+   "id": 0,
+   "name": "Phillips #1",
+   "depth": 20,
+   "thickness": 32,
+   "shape": "round"
+  }
+ ],
+ "layout": "nest",
+ "finger_notch": false
+}
