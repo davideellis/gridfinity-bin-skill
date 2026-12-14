@@ -1,0 +1,15 @@
+{
+ "name": "nut-driver",
+ "label": "Nut driver",
+ "layout": "nest",
+ "tools": [
+  {
+   "trace": "traces/t2.json",
+   "id": 0,
+   "name": "Nut driver",
+   "depth": 17,
+   "thickness": 30,
+   "shape": "round"
+  }
+ ]
+}

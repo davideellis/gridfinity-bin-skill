@@ -1,0 +1,23 @@
+{
+ "name": "bit-and-hex-drivers",
+ "label": "Bit & hex drivers",
+ "layout": "nest",
+ "tools": [
+  {
+   "trace": "traces/t2.json",
+   "id": 1,
+   "name": "Bit driver",
+   "depth": 18,
+   "thickness": 33,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/t2.json",
+   "id": 2,
+   "name": "Hex driver",
+   "depth": 12,
+   "thickness": 20,
+   "shape": "round"
+  }
+ ]
+}
