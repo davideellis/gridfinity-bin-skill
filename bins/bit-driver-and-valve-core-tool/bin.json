@@ -1,6 +1,6 @@
 {
- "name": "bit-and-hex-drivers",
- "label": "Bit & hex drivers",
+ "name": "bit-driver-and-valve-core-tool",
+ "label": "Bit driver & valve core tool",
  "layout": "nest",
  "tools": [
   {
@@ -14,7 +14,7 @@
   {
    "trace": "traces/t2.json",
    "id": 2,
-   "name": "Hex driver",
+   "name": "Valve Core Tool",
    "depth": 12,
    "thickness": 20,
    "shape": "round"
