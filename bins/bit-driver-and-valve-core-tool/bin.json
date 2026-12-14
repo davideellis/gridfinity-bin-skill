@@ -19,5 +19,6 @@
    "thickness": 20,
    "shape": "round"
   }
- ]
+ ],
+ "notch_position": "side"
 }
