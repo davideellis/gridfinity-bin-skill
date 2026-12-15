@@ -1,0 +1,39 @@
+{
+ "name": "punches",
+ "label": "Punches",
+ "layout": "nest",
+ "tools": [
+  {
+   "trace": "traces/punches.json",
+   "id": 0,
+   "name": "Punch (gray)",
+   "depth": 12,
+   "thickness": 20,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/punches.json",
+   "id": 1,
+   "name": "Punch (red)",
+   "depth": 12,
+   "thickness": 20,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/punches.json",
+   "id": 2,
+   "name": "Craftsman punch",
+   "depth": 12,
+   "thickness": 19,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/punches.json",
+   "id": 3,
+   "name": "Automatic center punch",
+   "depth": 8,
+   "thickness": 12,
+   "shape": "round"
+  }
+ ]
+}
