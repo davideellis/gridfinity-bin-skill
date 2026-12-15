@@ -448,7 +448,27 @@ def main():
     cfg["label_on"] = bool(cfg["label_text"] and label)
 
     label_rot = 0
-    if cfg["layout"] == "nest":
+    if cfg["layout"] == "manual":
+        # every tool placed by hand: "place": {"rot": deg, "dx": mm, "dy": mm}, applied to the
+        # tool as loaded (long axis on x, heavy end right, notch on +y); bin size from "units"
+        nx, ny = cfg["units"]
+        W, H = nx * GRID - BIN_GAP, ny * GRID - BIN_GAP
+        placed = []
+        for t, rt in zip(tools, raw["tools"]):
+            pl = rt.get("place", {})
+            mv = lambda g, pl=pl: None if g is None else affinity.translate(
+                affinity.rotate(g, pl.get("rot", 0), origin=(0, 0)), pl.get("dx", 0), pl.get("dy", 0))
+            placed.append({**t, "pocket": mv(t["pocket"]), "notch": mv(t["notch"]), "foot": mv(t["foot"])})
+        inner = rounded_rect(W - 2 * cfg["wall"] + 0.01, H - 2 * cfg["wall"] + 0.01, 1.0)
+        for t in placed:
+            if not inner.contains(t["foot"]):
+                sys.exit(f"ERROR: {t['name']} sticks out of the {nx}x{ny} bin's walls.")
+        for i in range(len(placed)):
+            for j in range(i + 1, len(placed)):
+                d = placed[i]["foot"].distance(placed[j]["foot"])
+                if d < 2.0:
+                    sys.exit(f"ERROR: {placed[i]['name']} and {placed[j]['name']} are only {d:.1f} mm apart.")
+    elif cfg["layout"] == "nest":
         nx, ny, W, H, placed, label_rot = plan_nested(tools, cfg)
     else:
         nx, ny, W, H, placed = plan_layout(tools, cfg)

@@ -176,6 +176,16 @@ with no trace: `{"name": "Snap-off knives", "box_mm": [length, width], "depth": 
 rounded rectangle with no clearance added (include your own margin in box_mm), and it gets a
 finger scoop like the other pockets.
 
+## Arranging tools by hand
+
+When the user describes a specific arrangement ("knives below the other three"), use
+`"layout": "manual"` with `"units": [x, y]`, and give each tool `"place": {"rot": deg, "dx": mm, "dy": mm}`.
+The place applies to the tool as loaded: long axis along x, heavy end to the right, side notch on +y,
+centred on the origin. The bin centre is (0, 0), the walls sit 2.5 mm inside the outer edge, and the
+label strip takes the top 12 mm. Get each tool's foot bounds from `load_tool` first and do the
+arithmetic. The script refuses tools that cross a wall or sit closer than 2 mm to each other.
+Combine this with `"edits"` to move a finger hole, for example to the end of a compartment.
+
 ## Fixing a bin after a test print
 
 When the user reports a fit problem ("2 mm too narrow by the bolster", "slot 3 mm short at the tip",

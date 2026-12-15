@@ -8,7 +8,12 @@
    "name": "Razor scraper",
    "depth": 7,
    "thickness": 7,
-   "shape": "flat"
+   "shape": "flat",
+   "place": {
+    "rot": 90,
+    "dx": -39.5,
+    "dy": 18.15
+   }
   },
   {
    "trace": "traces/knives.json",
@@ -16,7 +21,12 @@
    "name": "Folding utility knife",
    "depth": 11,
    "thickness": 11,
-   "shape": "flat"
+   "shape": "flat",
+   "place": {
+    "rot": 90,
+    "dx": 16.9,
+    "dy": 15.35
+   }
   },
   {
    "trace": "traces/knives.json",
@@ -24,7 +34,12 @@
    "name": "Feeler gauge",
    "depth": 9,
    "thickness": 9,
-   "shape": "flat"
+   "shape": "flat",
+   "place": {
+    "rot": 90,
+    "dx": 59.7,
+    "dy": 15.35
+   }
   },
   {
    "name": "Snap-off knives",
@@ -32,8 +47,29 @@
     146,
     45
    ],
-   "depth": 14
+   "depth": 14,
+   "place": {
+    "rot": 0,
+    "dx": -6,
+    "dy": -58.75
+   },
+   "notch": false
   }
  ],
- "layout": "rows"
+ "layout": "manual",
+ "units": [
+  4,
+  4
+ ],
+ "edits": [
+  {
+   "op": "finger_hole",
+   "tool": "Snap-off knives",
+   "at": [
+    70,
+    -58.75
+   ],
+   "r": 10
+  }
+ ]
 }
