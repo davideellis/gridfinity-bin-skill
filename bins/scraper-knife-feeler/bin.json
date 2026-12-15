@@ -1,6 +1,6 @@
 {
  "name": "scraper-knife-feeler",
- "label": "Scraper, knife & feeler gauge",
+ "label": "Knives, scraper & feeler gauge",
  "tools": [
   {
    "trace": "traces/knives.json",
@@ -25,6 +25,14 @@
    "depth": 9,
    "thickness": 9,
    "shape": "flat"
+  },
+  {
+   "name": "Snap-off knives",
+   "box_mm": [
+    146,
+    45
+   ],
+   "depth": 14
   }
  ],
  "layout": "rows"

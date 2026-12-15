@@ -41,7 +41,23 @@ DEFAULTS = {"clearance": 1.0, "two_color": True, "label_text": True, "finger_not
 BED_SINGLE, BED_DUAL = (256.0, 256.0), (235.5, 256.0)  # Bambu X2D; dual-nozzle width is narrower
 
 
+def load_compartment(t, cfg):
+    """A plain rectangular well inside a shadow bin, for loose items (blades, bits):
+    {"name": ..., "box_mm": [length, width], "depth": mm, "notch": true}. No clearance is added."""
+    L, Wd = t["box_mm"]
+    pocket = rounded_rect(L, Wd, t.get("corner_r", 3.0))
+    notch = None
+    if t.get("notch", cfg["finger_notch"]):
+        r = cfg["notch_radius"]
+        notch = Point(0, Wd / 2 - r * 0.3).buffer(r, quad_segs=24)
+    foot = unary_union([pocket] + ([notch] if notch is not None else []))
+    return {"name": t.get("name", "compartment"), "depth": float(t["depth"]), "pocket": pocket,
+            "notch": notch, "foot": foot, "parallax_trim_pct": 0.0, "size": [L, Wd]}
+
+
 def load_tool(t, cfg, base_dir, notes):
+    if "box_mm" in t:
+        return load_compartment(t, cfg)
     path = t["trace"] if os.path.isabs(t["trace"]) else os.path.join(base_dir, t["trace"])
     tr = json.load(open(path))
     tool = next(x for x in tr["tools"] if x["id"] == t.get("id", 0))
