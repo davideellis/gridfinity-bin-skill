@@ -1,0 +1,15 @@
+{
+ "name": "deburring-tool",
+ "label": "Deburring tool",
+ "layout": "nest",
+ "tools": [
+  {
+   "trace": "traces/trace.json",
+   "id": 0,
+   "name": "Deburring tool",
+   "depth": 6,
+   "thickness": 10,
+   "shape": "round"
+  }
+ ]
+}

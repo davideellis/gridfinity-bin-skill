@@ -1,0 +1,37 @@
+{
+ "name": "scissors-hemostat",
+ "label": "Scissors & hemostat",
+ "layout": "manual",
+ "units": [
+  5,
+  3
+ ],
+ "tools": [
+  {
+   "trace": "traces/scissors.json",
+   "id": 0,
+   "name": "Scissors",
+   "depth": 10,
+   "thickness": 10,
+   "shape": "flat",
+   "place": {
+    "rot": 356,
+    "dx": 32.13,
+    "dy": 2.56
+   }
+  },
+  {
+   "trace": "traces/scissors.json",
+   "id": 1,
+   "name": "Hemostat",
+   "depth": 8,
+   "thickness": 8,
+   "shape": "flat",
+   "place": {
+    "rot": 150,
+    "dx": -50.97,
+    "dy": -29.09
+   }
+  }
+ ]
+}

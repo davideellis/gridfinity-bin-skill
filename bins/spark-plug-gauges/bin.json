@@ -1,0 +1,15 @@
+{
+ "name": "spark-plug-gauges",
+ "label": "Spark plug gap gauges",
+ "layout": "nest",
+ "tools": [
+  {
+   "trace": "traces/trace.json",
+   "id": 0,
+   "name": "Gap gauges",
+   "depth": 5,
+   "thickness": 5,
+   "shape": "flat"
+  }
+ ]
+}

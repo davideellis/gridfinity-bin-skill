@@ -1,0 +1,15 @@
+{
+ "name": "hex-key-set",
+ "label": "Hex keys (SAE)",
+ "layout": "nest",
+ "tools": [
+  {
+   "trace": "traces/trace.json",
+   "id": 0,
+   "name": "Hex key set",
+   "depth": 14,
+   "thickness": 14,
+   "shape": "flat"
+  }
+ ]
+}

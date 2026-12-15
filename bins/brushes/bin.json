@@ -1,0 +1,10 @@
+{
+ "name": "brushes",
+ "plain": {
+  "fit_mm": [
+   212.5,
+   63.6
+  ],
+  "height_units": 4
+ }
+}
