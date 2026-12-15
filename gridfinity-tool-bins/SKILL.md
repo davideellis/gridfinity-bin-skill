@@ -164,6 +164,13 @@ in exactly one plane; `extension_pose` in trace.json reports how the extension s
 - No supports needed. A sparse infill of about 10–15 % is fine: bins are mostly solid, so the infill saves a lot of filament.
 - The bin's base plugs into their existing baseplates. With no stacking lip, the top is flat.
 
+## Plain bins
+
+For things that should just sit loose in an open bin (blades, small parts), skip the pockets:
+`{"name": ..., "plain": {"fit_mm": [length, width], "height_units": 4}}` sizes an open bin around
+the given footprint (use `"units": [x, y]` to set it directly). It has 1.6 mm walls and a 1.2 mm floor
+above the base. Measure the footprint from a trace (`length_mm` and `width_mm` in trace.json).
+
 ## Fixing a bin after a test print
 
 When the user reports a fit problem ("2 mm too narrow by the bolster", "slot 3 mm short at the tip",

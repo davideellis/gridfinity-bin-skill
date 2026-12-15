@@ -385,6 +385,32 @@ def preview(path, W, H, placed, label_geom, cfg, title, pieces=None):
     fig.tight_layout(); fig.savefig(path, dpi=130); plt.close(fig)
 
 
+def plain_bin(raw, out):
+    """An ordinary open Gridfinity bin (no tool pockets), for things that just get dropped in.
+    {"name": ..., "plain": {"units": [x, y], "height_units": 4, "wall": 1.6, "floor": 1.2}}
+    or give "fit_mm": [length, width] instead of "units" to size it around something."""
+    pc = raw["plain"]
+    wall, floor = pc.get("wall", 1.6), pc.get("floor", 1.2)
+    if "units" in pc:
+        nx, ny = pc["units"]
+    else:
+        L, Wd = pc["fit_mm"]
+        nx = math.ceil((L + 2 * wall + 2 + BIN_GAP) / GRID - 1e-9)
+        ny = math.ceil((Wd + 2 * wall + 2 + BIN_GAP) / GRID - 1e-9)
+    top = pc.get("height_units", 4) * HEIGHT_UNIT
+    W, H = nx * GRID - BIN_GAP, ny * GRID - BIN_GAP
+    body = bin_body(nx, ny, top) - extrude(rounded_rect(W - 2 * wall, H - 2 * wall, OUTER_R - wall),
+                                           BASE_H + floor, top + 1)
+    stem = safe_name(raw.get("name") or "bin")
+    write_3mf(os.path.join(out, stem + ".3mf"), [("bin", body)], stem)
+    write_stl(os.path.join(out, stem + "_bin.stl"), body)
+    summary = {"file": os.path.join(out, stem + ".3mf"), "units": [nx, ny], "outer_mm": [round(W, 1), round(H, 1)],
+               "inside_mm": [round(W - 2 * wall, 1), round(H - 2 * wall, 1), round(top - BASE_H - floor, 1)],
+               "height_mm": top, "volume_cm3": round(body.volume() / 1000, 1)}
+    json.dump(summary, open(os.path.join(out, stem + "_summary.json"), "w"), indent=1)
+    print(json.dumps(summary, indent=1))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("config")
@@ -397,6 +423,8 @@ def main():
     ensure_dir(a.out)
     notes = []
 
+    if raw.get("plain"):
+        return plain_bin(raw, a.out)
     tools = [load_tool(t, cfg, base_dir, notes) for t in raw["tools"]]
     label = raw.get("label")
     if label is None:

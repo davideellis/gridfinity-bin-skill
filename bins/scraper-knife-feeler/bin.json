@@ -1,0 +1,31 @@
+{
+ "name": "scraper-knife-feeler",
+ "label": "Scraper, knife & feeler gauge",
+ "tools": [
+  {
+   "trace": "traces/knives.json",
+   "id": 0,
+   "name": "Razor scraper",
+   "depth": 7,
+   "thickness": 7,
+   "shape": "flat"
+  },
+  {
+   "trace": "traces/knives.json",
+   "id": 2,
+   "name": "Folding utility knife",
+   "depth": 11,
+   "thickness": 11,
+   "shape": "flat"
+  },
+  {
+   "trace": "traces/knives.json",
+   "id": 3,
+   "name": "Feeler gauge",
+   "depth": 9,
+   "thickness": 9,
+   "shape": "flat"
+  }
+ ],
+ "layout": "rows"
+}
