@@ -136,7 +136,9 @@ in exactly one plane; `extension_pose` in trace.json reports how the extension s
    Two per-tool clean-ups fix that without retaking the photo: `"fill_head_mm": N` closes dents
    and gaps narrower than about 10 mm (`"fill_radius"`, default 5) along the first N mm of the
    solid end (the jaws, up to just past the pivot), keeping the taper; `"open_mm": 4` trims thin
-   spurs (glare, stamped lettering) but never cuts the tool apart. In nest mode an end scoop that
+   spurs (glare, stamped lettering) but never cuts the tool apart. `"mirror_head_mm": N` rebuilds the
+   first N mm of a symmetric head (smooth long-nose jaws, through the joint) from its cleaner half,
+   mirrored, when glare put bumps on one side only (`"mirror_keep": "+y"/"-y"` to pick the half). In nest mode an end scoop that
    would float between two plier handles moves to the tip of the longer handle.
    Tools from different photos can share one bin: point each at its own trace file.
 4. **Build.**
