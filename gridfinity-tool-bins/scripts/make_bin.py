@@ -101,6 +101,32 @@ def load_tool(t, cfg, base_dir, notes):
     left = pocket.intersection(box(b[0] - 1, b[1] - 1, mid, b[3] + 1)).area
     if left > pocket.area - left and not t.get("rotate"):
         pocket = affinity.rotate(pocket, 180, origin=(0, 0))
+    if t.get("mirror_head_mm"):
+        # jaws are symmetric, but glare can add bumps to one side. Rebuild the first N mm of the
+        # head (the solid end) from its cleaner half, mirrored about the jaw centreline.
+        b = pocket.bounds
+        L = float(t["mirror_head_mm"])
+        ends = [box(b[0] - 1, b[1] - 1, b[0] + L, b[3] + 1), box(b[2] - L, b[1] - 1, b[2] + 1, b[3] + 1)]
+        parts = [pocket.intersection(e) for e in ends]
+        k = max(range(2), key=lambda i: parts[i].area / max(parts[i].convex_hull.area, 1e-9))
+        head = parts[k]
+        x0, x1 = (b[0], b[0] + L) if k == 0 else (b[2] - L, b[2])
+        mids = []
+        for x in np.linspace(x0 + 0.15 * L, x1 - 0.05 * L, 25):
+            sl = head.intersection(box(x - 0.2, b[1] - 1, x + 0.2, b[3] + 1))
+            if not sl.is_empty:
+                mids.append((sl.bounds[1] + sl.bounds[3]) / 2)
+        yc = float(np.median(mids))
+        up = head.intersection(box(x0 - 1, yc, x1 + 1, b[3] + 1))
+        dn = head.intersection(box(x0 - 1, b[1] - 1, x1 + 1, yc))
+        keep = t.get("mirror_keep")      # "+y" / "-y" in the tool's own frame, else the smaller half
+        half = (up if keep == "+y" else dn) if keep else min((up, dn), key=lambda g: g.area)
+        sym = unary_union([half, affinity.scale(half, 1, -1, origin=(0, yc))]).buffer(0.05)
+        rest = pocket.difference(ends[k])
+        g = unary_union([rest, sym]).buffer(0.5, join_style=1).buffer(-0.5, join_style=1)
+        if g.geom_type == "MultiPolygon":
+            g = max(g.geoms, key=lambda q: q.area)
+        pocket = Polygon(g.exterior.coords)
     if t.get("fill_head_mm"):
         # shiny jaws and pivots trace ragged (bites, holes, pinched necks). Close the head
         # end: fill dents and gaps narrower than ~2 x fill_radius in its first N mm, but keep

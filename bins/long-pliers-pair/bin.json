@@ -1,7 +1,7 @@
 {
  "name": "long-pliers-pair",
  "label": "Long pliers",
- "layout": "nest",
+ "layout": "manual",
  "split": true,
  "orient": "vertical",
  "tools": [
@@ -12,7 +12,13 @@
    "depth": 12,
    "thickness": 16,
    "shape": "round",
-   "open_mm": 4
+   "open_mm": 4,
+   "mirror_head_mm": 175,
+   "place": {
+    "rot": 180.0,
+    "dx": -21.45,
+    "dy": -22.21
+   }
   },
   {
    "trace": "traces/b8.json",
@@ -21,15 +27,25 @@
    "depth": 12,
    "thickness": 16,
    "shape": "round",
-   "open_mm": 4
+   "open_mm": 4,
+   "place": {
+    "rot": -0.01,
+    "dx": 29.52,
+    "dy": 24.55
+   }
   }
  ],
  "edits": [
   {
    "op": "extend",
    "tool": "Long-nose pliers",
-   "end": "+x",
+   "end": "-x",
    "by": 1.0
   }
- ]
+ ],
+ "units": [
+  8,
+  3
+ ],
+ "notch_position": "end"
 }
