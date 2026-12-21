@@ -36,7 +36,7 @@
   {
    "trace": "traces/t2.json",
    "id": 0,
-   "name": "Flush cutter",
+   "name": "Small pliers",
    "depth": 12,
    "thickness": 16,
    "shape": "round",
