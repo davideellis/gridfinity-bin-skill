@@ -1,0 +1,35 @@
+{
+ "name": "long-pliers-pair",
+ "label": "Long pliers",
+ "layout": "nest",
+ "split": true,
+ "orient": "vertical",
+ "tools": [
+  {
+   "trace": "traces/b8.json",
+   "id": 1,
+   "name": "Long-nose pliers",
+   "depth": 12,
+   "thickness": 16,
+   "shape": "round",
+   "open_mm": 4
+  },
+  {
+   "trace": "traces/b8.json",
+   "id": 0,
+   "name": "Needle-nose with cutter",
+   "depth": 12,
+   "thickness": 16,
+   "shape": "round",
+   "open_mm": 4
+  }
+ ],
+ "edits": [
+  {
+   "op": "extend",
+   "tool": "Long-nose pliers",
+   "end": "+x",
+   "by": 1.0
+  }
+ ]
+}
