@@ -241,6 +241,7 @@ Real photos add some error from lighting and lens. Hence the fit test.
 | "found 0/1 markers" | Plate not fully in frame, motion blur, glare on markers, or the photo is a heavily compressed screenshot |
 | Pocket edges look wavy | Raise `"smooth"` in bin.json (5–6), and retake with flash or diffuse light |
 | Outline includes a shadow | On the light plate a shadow filter runs by default and picks its own strength (`shadow_ratio` in trace.json: 0.5 strict … 0.8 loose; it loosens automatically when a strict setting would break a flash-lit steel tool into pieces). If a grey band still hugs one side, rerun with `--shadow-ratio 0.42`; if bright steel edges get cut off, use 0.7. A flash photo avoids the problem. |
+| Bright steel jaws cut off on the light plate (outline stops at the pivot) | Rerun trace with `--shadow-ratio 0.9`; the automatic shadow filter can mistake light steel for shadow. Check the length against the tool |
 | Shiny tool partly missing | Use the dark plate; avoid direct light reflecting off the chrome |
 | Pocket too tight | Increase `"clearance"` (1.3–1.5) or switch the tool to `"shape": "round"` |
 | Pocket too loose | Decrease clearance (0.6–0.8); check the photo was from ~1 m with zoom |
