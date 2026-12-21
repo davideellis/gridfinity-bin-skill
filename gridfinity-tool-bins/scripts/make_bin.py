@@ -101,6 +101,33 @@ def load_tool(t, cfg, base_dir, notes):
     left = pocket.intersection(box(b[0] - 1, b[1] - 1, mid, b[3] + 1)).area
     if left > pocket.area - left and not t.get("rotate"):
         pocket = affinity.rotate(pocket, 180, origin=(0, 0))
+    if t.get("fill_head_mm"):
+        # shiny jaws and pivots trace ragged (bites, holes, pinched necks). Close the head
+        # end: fill dents and gaps narrower than ~2 x fill_radius in its first N mm, but keep
+        # its taper (a convex hull would turn long jaws into a wide triangle).
+        b = pocket.bounds
+        L = float(t["fill_head_mm"]); rr = float(t.get("fill_radius", 5))
+        ends = [box(b[0] - 1, b[1] - 1, b[0] + L, b[3] + 1), box(b[2] - L, b[1] - 1, b[2] + 1, b[3] + 1)]
+        parts = [pocket.intersection(e) for e in ends]
+        # the head is the solid end; the handle end has the gap between the grips
+        k = max(range(2), key=lambda i: parts[i].area / max(parts[i].convex_hull.area, 1e-9))
+        closed = pocket.buffer(rr, join_style=1).buffer(-rr, join_style=1).intersection(ends[k])
+        g = unary_union([pocket, closed])
+        if g.geom_type == "MultiPolygon":
+            g = max(g.geoms, key=lambda q: q.area)
+        pocket = Polygon(g.exterior.coords)
+    if t.get("open_mm"):
+        # knock off thin spurs (glare, stamped lettering) narrower than 2 x open_mm
+        r = float(t["open_mm"])
+        g = pocket.buffer(-r, join_style=1).buffer(r, join_style=1)
+        cut = pocket.difference(g)
+        parts = getattr(cut, "geoms", [cut])
+        # only drop small bits; a big piece is a real narrow neck (a joint), keep it
+        spurs = [q for q in parts if not q.is_empty and q.area < 4 * r * r * 3]
+        for q in sorted(spurs, key=lambda q: q.area):
+            g = pocket.difference(q.buffer(0.05)).buffer(0.5, join_style=1).buffer(-0.5, join_style=1)
+            if g.geom_type == "Polygon" and g.area > 0.97 * pocket.area:
+                pocket = Polygon(g.exterior.coords).simplify(0.02)   # skip it if it cut the tool apart
     notch = None
     if t.get("notch", cfg["finger_notch"]):
         r = cfg["notch_radius"]
@@ -116,6 +143,12 @@ def load_tool(t, cfg, base_dir, notes):
             hit = pocket.intersection(LineString([(maxx - 3, miny - 1), (maxx - 3, maxy + 1)]))
             ymid = (hit.bounds[1] + hit.bounds[3]) / 2 if not hit.is_empty else pocket.centroid.y
             notch = Point(maxx - r * 0.3, ymid).buffer(r, quad_segs=24)
+            if notch.intersection(pocket).area < 0.25 * notch.area:
+                # split ends (plier handles): the middle is empty, so scoop at the tip of the
+                # handle that reaches farthest instead of floating between the two
+                pts = np.asarray(pocket.exterior.coords)
+                far = pts[pts[:, 0].argmax()]
+                notch = Point(far[0] - r * 0.3, far[1]).buffer(r, quad_segs=24)
     foot = unary_union([pocket] + ([notch] if notch is not None else []))
     return {"name": t.get("name", f"tool {tool['id']}"), "depth": depth, "pocket": pocket,
             "notch": notch, "foot": foot, "parallax_trim_pct": round(removed, 1),

@@ -132,6 +132,12 @@ in exactly one plane; `extension_pose` in trace.json reports how the extension s
    parallax step while keeping jaw tips and handle ends sharp. At 4 the tool sticks out of the smoothed
    outline by at most about 0.2 mm, well inside the clearance. Use 5–6 for smoother but looser curves,
    or 2–3 when fine detail matters.
+   Shiny pliers and cutters often trace with bites, holes or pinched necks at the jaws and pivot.
+   Two per-tool clean-ups fix that without retaking the photo: `"fill_head_mm": N` closes dents
+   and gaps narrower than about 10 mm (`"fill_radius"`, default 5) along the first N mm of the
+   solid end (the jaws, up to just past the pivot), keeping the taper; `"open_mm": 4` trims thin
+   spurs (glare, stamped lettering) but never cuts the tool apart. In nest mode an end scoop that
+   would float between two plier handles moves to the tip of the longer handle.
    Tools from different photos can share one bin: point each at its own trace file.
 4. **Build.**
    ```bash
