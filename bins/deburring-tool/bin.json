@@ -11,5 +11,6 @@
    "thickness": 10,
    "shape": "round"
   }
- ]
+ ],
+ "balance": false
 }

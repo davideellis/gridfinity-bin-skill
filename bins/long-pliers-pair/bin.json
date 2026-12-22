@@ -47,5 +47,6 @@
   8,
   3
  ],
- "notch_position": "end"
+ "notch_position": "end",
+ "balance": false
 }

@@ -20,5 +20,6 @@
    "shape": "round"
   }
  ],
- "notch_position": "side"
+ "notch_position": "side",
+ "balance": false
 }

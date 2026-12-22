@@ -1,0 +1,32 @@
+{
+ "name": "cutters-set",
+ "label": "Cutters",
+ "layout": "nest",
+ "tools": [
+  {
+   "trace": "traces/husky.json",
+   "id": 0,
+   "name": "Husky cutters",
+   "depth": 12,
+   "thickness": 16,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/husky.json",
+   "id": 0,
+   "name": "Husky cutters",
+   "depth": 12,
+   "thickness": 16,
+   "shape": "round"
+  },
+  {
+   "trace": "traces/blue.json",
+   "id": 0,
+   "name": "Blue cutters",
+   "depth": 12,
+   "thickness": 16,
+   "shape": "round"
+  }
+ ],
+ "balance": true
+}

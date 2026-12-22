@@ -12,5 +12,6 @@
    "open_mm": 4,
    "fill_head_mm": 100
   }
- ]
+ ],
+ "balance": false
 }

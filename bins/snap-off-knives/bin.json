@@ -1,1 +1,11 @@
-{"name": "snap-off-knives", "plain": {"fit_mm": [142.3, 31], "height_units": 4}}
+{
+ "name": "snap-off-knives",
+ "plain": {
+  "fit_mm": [
+   142.3,
+   31
+  ],
+  "height_units": 4
+ },
+ "balance": false
+}

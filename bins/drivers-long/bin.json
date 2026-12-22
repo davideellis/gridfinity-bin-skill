@@ -36,5 +36,6 @@
   }
  ],
  "layout": "nest",
- "finger_notch": false
+ "finger_notch": false,
+ "balance": false
 }

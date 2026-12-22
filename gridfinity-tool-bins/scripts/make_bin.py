@@ -36,7 +36,7 @@ from manifold3d import Manifold
 
 DEFAULTS = {"clearance": 1.0, "two_color": True, "label_text": True, "finger_notch": True,
             "wall": 2.5, "spacing": 3.0, "notch_radius": 10.0, "floor_min": 1.2,
-            "label_strip": 12.0, "smooth": 4.0, "split": False, "layout": "rows", "notch_position": None, "label_place": "auto", "edits": [], "only_pieces": None, "label_height": 6.0, "units": None, "height_units": None,
+            "label_strip": 12.0, "smooth": 4.0, "split": False, "layout": "rows", "notch_position": None, "label_place": "auto", "edits": [], "only_pieces": None, "balance": True, "label_height": 6.0, "units": None, "height_units": None,
             "height_mm": None, "max_units": None}
 BED_SINGLE, BED_DUAL = (256.0, 256.0), (235.5, 256.0)  # Bambu X2D; dual-nozzle width is narrower
 
@@ -486,6 +486,77 @@ def plain_bin(raw, out):
     print(json.dumps(summary, indent=1))
 
 
+def balance_layout(placed, W, H, cfg, label_rot):
+    """Spread the tools out evenly: nudge each one (a few mm, a degree or two) so the smallest gap
+    between any two pockets, or a pocket and a wall or the label strip, is as large as possible,
+    then centre each tool in the room it has left. The planners pack tightly; this undoes the
+    crowded look without changing the footprint."""
+    from scipy.optimize import minimize
+    region = rounded_rect(W - 2 * cfg["wall"], H - 2 * cfg["wall"], 1.0)
+    if cfg.get("label_on") and not cfg.get("label_free"):
+        s = cfg["label_strip"]
+        strip = (box(-W / 2, -H / 2, -W / 2 + cfg["wall"] + s, H / 2) if label_rot == 90
+                 else box(-W / 2, H / 2 - cfg["wall"] - s, W / 2, H / 2))
+        region = region.difference(strip)
+    edge = region.boundary
+    feet = [t["foot"] for t in placed]
+    cens = [f.centroid for f in feet]
+
+    def moved(v):
+        out = []
+        for i, f in enumerate(feet):
+            dx, dy, r = v[3 * i: 3 * i + 3]
+            out.append(affinity.translate(affinity.rotate(f, r, origin=cens[i]), dx, dy))
+        return out
+
+    def gaps(v):
+        fs = moved(v)
+        pen, near = 0.0, []
+        for i, f in enumerate(fs):
+            out_a = f.difference(region).area
+            if out_a > 0.05:      # the planners pack right up to the wall; a sliver is no overlap
+                pen += out_a + 10
+                d = [0.0]
+            else:
+                d = [0.0 if out_a > 1e-6 else f.distance(edge)]
+            d += [f.distance(g) for j, g in enumerate(fs) if j != i]
+            near.append(min(d))
+        rot = sum(max(0.0, abs(v[3 * i + 2]) - 2.0) for i in range(len(fs)))
+        return pen + 50 * rot, near
+
+    def cost(v):
+        # every tool is pushed away from every wall and neighbour (inverse-square), so each one
+        # settles in the middle of its free space; max-min alone stalls when several tools touch
+        fs = moved(v)
+        pen, rep = 0.0, 0.0
+        for i, f in enumerate(fs):
+            out_a = f.difference(region).area
+            if out_a > 0.05:
+                pen += 10 + out_a
+            dw = 0.0 if out_a > 1e-6 else f.distance(edge)
+            rep += 1.0 / (dw + 1.0) ** 2
+            for g in fs[i + 1:]:
+                rep += 2.0 / (f.distance(g) + 1.0) ** 2
+        rot = sum(max(0.0, abs(v[3 * i + 2]) - 2.0) for i in range(len(fs)))
+        return 100 * pen + 50 * rot + rep
+
+    v0 = np.zeros(3 * len(feet))
+    base = cost(v0)
+    n = len(v0)
+    sim = np.vstack([v0] + [v0 + np.eye(n)[k] * (1.0 if k % 3 == 2 else 4.0) for k in range(n)])
+    res = minimize(cost, v0, method="Nelder-Mead",
+                   options={"maxiter": 800 * len(feet), "xatol": 0.02, "fatol": 1e-5, "adaptive": True,
+                            "initial_simplex": sim})
+    v = res.x if res.fun < base and gaps(res.x)[0] <= gaps(v0)[0] + 1e-9 else v0
+    out = []
+    for i, t in enumerate(placed):
+        dx, dy, r = v[3 * i: 3 * i + 3]
+        mv = lambda g, i=i, dx=dx, dy=dy, r=r: None if g is None else affinity.translate(
+            affinity.rotate(g, r, origin=cens[i]), dx, dy)
+        out.append({**t, "pocket": mv(t["pocket"]), "notch": mv(t["notch"]), "foot": mv(t["foot"])})
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("config")
@@ -532,6 +603,8 @@ def main():
     else:
         nx, ny, W, H, placed = plan_layout(tools, cfg)
     edited = apply_edits(placed, cfg["edits"])
+    if cfg.get("balance") and not cfg["only_pieces"]:
+        placed = balance_layout(placed, W, H, cfg, label_rot)
     floor_extra = INLAY_T if cfg["two_color"] else 0.0
     need_top = BASE_H + cfg["floor_min"] + floor_extra + max(t["depth"] for t in placed)
     if cfg["height_mm"]:

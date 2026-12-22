@@ -17,6 +17,9 @@ Pipeline: `make_plate.py` (one-time) → photo → `trace_tools.py` → `make_bi
 - Already has Gridfinity baseplates: make bins only, no baseplates.
 - Bin defaults: **finger notch on**, **label text in the 2nd colour**, **pocket floor in the 2nd colour**,
   no stacking lip, no magnet holes. Clearance **1.0 mm** around each outline.
+- Even spacing: on (`"balance": true`, the default). After the layout is packed, each tool is
+  nudged (a few mm, up to 2°) so the gaps to the walls, the label strip and its neighbours come out
+  even instead of crammed. The footprint never changes. Set `"balance": false` for the tight packing.
 - Pocket depth: **ask per tool**. Layout: one tool per bin or several in one bin, as they ask.
 
 Honour any change they ask for in a given request; these are only the defaults.

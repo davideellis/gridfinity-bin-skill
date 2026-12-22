@@ -35,5 +35,6 @@
    "thickness": 12,
    "shape": "round"
   }
- ]
+ ],
+ "balance": false
 }
