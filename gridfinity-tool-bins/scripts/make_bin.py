@@ -152,8 +152,18 @@ def load_tool(t, cfg, base_dir, notes):
         spurs = [q for q in parts if not q.is_empty and q.area < 4 * r * r * 3]
         for q in sorted(spurs, key=lambda q: q.area):
             g = pocket.difference(q.buffer(0.05)).buffer(0.5, join_style=1).buffer(-0.5, join_style=1)
+            if g.geom_type == "MultiPolygon":
+                big = max(g.geoms, key=lambda x: x.area)
+                # crumbs left at the tip of a spur are fine to drop; a second real piece is not
+                if g.area - big.area < q.area:
+                    g = big
             if g.geom_type == "Polygon" and g.area > 0.97 * pocket.area:
                 pocket = Polygon(g.exterior.coords).simplify(0.02)   # skip it if it cut the tool apart
+        # clear the hairline slivers that cutting and closing can leave on the edge
+        g = pocket.buffer(-0.3, join_style=1).buffer(0.3, join_style=1)
+        if g.geom_type == "MultiPolygon":
+            g = max(g.geoms, key=lambda x: x.area)
+        pocket = Polygon(g.exterior.coords).simplify(0.03)
     notch = None
     if t.get("notch", cfg["finger_notch"]):
         r = cfg["notch_radius"]

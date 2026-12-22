@@ -1,0 +1,16 @@
+{
+ "name": "safety-wire-pliers",
+ "label": "Safety wire pliers",
+ "layout": "nest",
+ "balance": true,
+ "tools": [
+  {
+   "trace": "traces/twister.json",
+   "id": 0,
+   "name": "Safety wire pliers",
+   "depth": 12,
+   "thickness": 22,
+   "shape": "round"
+  }
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "name": "locking-pliers",
+ "label": "Locking pliers",
+ "layout": "nest",
+ "balance": true,
+ "tools": [
+  {
+   "trace": "traces/needle.json",
+   "id": 0,
+   "name": "Needle-nose locking pliers",
+   "depth": 14,
+   "thickness": 24,
+   "shape": "round",
+   "open_mm": 4
+  },
+  {
+   "trace": "traces/curved-black.json",
+   "id": 0,
+   "name": "Curved-jaw locking pliers (black)",
+   "depth": 14,
+   "thickness": 24,
+   "shape": "round",
+   "open_mm": 4
+  },
+  {
+   "trace": "traces/curved-red.json",
+   "id": 0,
+   "name": "Curved-jaw locking pliers (red)",
+   "depth": 14,
+   "thickness": 24,
+   "shape": "round",
+   "open_mm": 4
+  }
+ ]
+}
