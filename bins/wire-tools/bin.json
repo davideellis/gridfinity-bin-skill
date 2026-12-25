@@ -1,0 +1,35 @@
+{
+ "name": "wire-tools",
+ "label": "Wire tools",
+ "layout": "nest",
+ "balance": true,
+ "tools": [
+  {
+   "trace": "traces/stripper.json",
+   "id": 0,
+   "name": "Wire stripper",
+   "depth": 12,
+   "thickness": 18,
+   "shape": "round",
+   "open_mm": 4
+  },
+  {
+   "trace": "traces/crimpers.json",
+   "id": 0,
+   "name": "Ratchet crimper",
+   "depth": 12,
+   "thickness": 18,
+   "shape": "round",
+   "open_mm": 4
+  },
+  {
+   "trace": "traces/crimpers.json",
+   "id": 1,
+   "name": "Crimper",
+   "depth": 12,
+   "thickness": 18,
+   "shape": "round",
+   "open_mm": 4
+  }
+ ]
+}
