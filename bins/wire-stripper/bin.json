@@ -1,0 +1,17 @@
+{
+ "name": "wire-stripper",
+ "label": "Wire stripper",
+ "layout": "nest",
+ "balance": true,
+ "tools": [
+  {
+   "trace": "traces/stripper.json",
+   "id": 0,
+   "name": "Wire stripper",
+   "depth": 12,
+   "thickness": 18,
+   "shape": "round",
+   "open_mm": 4
+  }
+ ]
+}
