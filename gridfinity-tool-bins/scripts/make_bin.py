@@ -530,6 +530,7 @@ def balance_layout(placed, W, H, cfg, label_rot):
             else:
                 d = [0.0 if out_a > 1e-6 else f.distance(edge)]
             d += [f.distance(g) for j, g in enumerate(fs) if j != i]
+            pen += sum(10 for j, g in enumerate(fs) if j != i and f.distance(g) < 2.0)
             near.append(min(d))
         rot = sum(max(0.0, abs(v[3 * i + 2]) - 2.0) for i in range(len(fs)))
         return pen + 50 * rot, near
@@ -546,7 +547,10 @@ def balance_layout(placed, W, H, cfg, label_rot):
             dw = 0.0 if out_a > 1e-6 else f.distance(edge)
             rep += 1.0 / (dw + 1.0) ** 2
             for g in fs[i + 1:]:
-                rep += 2.0 / (f.distance(g) + 1.0) ** 2
+                d = f.distance(g)
+                if d < 2.0:              # never let the nudging push pockets into each other
+                    pen += 10 + f.intersection(g).area + (2.0 - d)
+                rep += 2.0 / (d + 1.0) ** 2
         rot = sum(max(0.0, abs(v[3 * i + 2]) - 2.0) for i in range(len(fs)))
         return 100 * pen + 50 * rot + rep
 
@@ -599,6 +603,8 @@ def main():
             mv = lambda g, pl=pl: None if g is None else affinity.translate(
                 affinity.rotate(g, pl.get("rot", 0), origin=(0, 0)), pl.get("dx", 0), pl.get("dy", 0))
             placed.append({**t, "pocket": mv(t["pocket"]), "notch": mv(t["notch"]), "foot": mv(t["foot"])})
+        if cfg["label_on"]:
+            cfg["label_free"] = True   # hand placement reserves no strip: put the text in a gap
         inner = rounded_rect(W - 2 * cfg["wall"] + 0.01, H - 2 * cfg["wall"] + 0.01, 1.0)
         for t in placed:
             if not inner.contains(t["foot"]):

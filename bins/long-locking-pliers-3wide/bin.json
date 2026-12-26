@@ -1,0 +1,43 @@
+{
+ "name": "long-locking-pliers-3wide",
+ "label": "Long locking pliers",
+ "layout": "manual",
+ "split": true,
+ "orient": "vertical",
+ "balance": true,
+ "tools": [
+  {
+   "trace": "traces/curved.json",
+   "id": 0,
+   "name": "Long curved-jaw locking pliers",
+   "depth": 14,
+   "thickness": 24,
+   "shape": "round",
+   "open_mm": 4,
+   "place": {
+    "rot": 0.0,
+    "dx": 63.37,
+    "dy": -20.66
+   }
+  },
+  {
+   "trace": "traces/longnose.json",
+   "id": 0,
+   "name": "Long-nose locking pliers",
+   "depth": 14,
+   "thickness": 24,
+   "shape": "round",
+   "open_mm": 4,
+   "place": {
+    "rot": 182.0,
+    "dx": -72.45,
+    "dy": 31.51
+   }
+  }
+ ],
+ "units": [
+  12,
+  3
+ ],
+ "notch_position": "end"
+}
