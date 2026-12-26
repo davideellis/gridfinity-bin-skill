@@ -600,8 +600,10 @@ def main():
         placed = []
         for t, rt in zip(tools, raw["tools"]):
             pl = rt.get("place", {})
+            # "mirror": true lays the tool on its other face (its outline mirrored), applied first
             mv = lambda g, pl=pl: None if g is None else affinity.translate(
-                affinity.rotate(g, pl.get("rot", 0), origin=(0, 0)), pl.get("dx", 0), pl.get("dy", 0))
+                affinity.rotate(affinity.scale(g, 1, -1 if pl.get("mirror") else 1, origin=(0, 0)),
+                                pl.get("rot", 0), origin=(0, 0)), pl.get("dx", 0), pl.get("dy", 0))
             placed.append({**t, "pocket": mv(t["pocket"]), "notch": mv(t["notch"]), "foot": mv(t["foot"])})
         if cfg["label_on"]:
             cfg["label_free"] = True   # hand placement reserves no strip: put the text in a gap

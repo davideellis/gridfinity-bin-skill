@@ -1,0 +1,44 @@
+{
+ "name": "long-locking-pliers-flipped",
+ "label": "Long locking pliers",
+ "layout": "manual",
+ "split": true,
+ "orient": "vertical",
+ "balance": true,
+ "tools": [
+  {
+   "trace": "traces/curved.json",
+   "id": 0,
+   "name": "Long curved-jaw locking pliers (flipped over)",
+   "depth": 14,
+   "thickness": 24,
+   "shape": "round",
+   "open_mm": 4,
+   "place": {
+    "mirror": true,
+    "rot": 0.5,
+    "dx": -35.76,
+    "dy": -26.54
+   }
+  },
+  {
+   "trace": "traces/longnose.json",
+   "id": 0,
+   "name": "Long-nose locking pliers",
+   "depth": 14,
+   "thickness": 24,
+   "shape": "round",
+   "open_mm": 4,
+   "place": {
+    "rot": 182.5,
+    "dx": -3.74,
+    "dy": 31.02
+   }
+  }
+ ],
+ "units": [
+  10,
+  3
+ ],
+ "notch_position": "end"
+}

@@ -192,8 +192,10 @@ finger scoop like the other pockets.
 When the user describes a specific arrangement ("knives below the other three"), use
 `"layout": "manual"` with `"units": [x, y]`, and give each tool `"place": {"rot": deg, "dx": mm, "dy": mm}`.
 The place applies to the tool as loaded: long axis along x, heavy end to the right, side notch on +y,
-centred on the origin. The bin centre is (0, 0), the walls sit 2.5 mm inside the outer edge, and the
-label strip takes the top 12 mm. Get each tool's foot bounds from `load_tool` first and do the
+centred on the origin. Add `"mirror": true` to lay a tool on its other face (its outline mirrored);
+flipping one of two tools over often lets their wide parts dodge each other and saves a unit. A
+manual layout has no label strip: the text goes in the largest free gap. The bin centre is (0, 0),
+the walls sit 2.5 mm inside the outer edge. Get each tool's foot bounds from `load_tool` first and do the
 arithmetic. The script refuses tools that cross a wall or sit closer than 2 mm to each other.
 Combine this with `"edits"` to move a finger hole, for example to the end of a compartment.
 
