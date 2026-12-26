@@ -1,0 +1,18 @@
+{
+ "name": "lineman-pliers",
+ "label": "Lineman's pliers",
+ "layout": "nest",
+ "balance": true,
+ "tools": [
+  {
+   "trace": "traces/lineman.json",
+   "id": 0,
+   "name": "Lineman's pliers",
+   "depth": 12,
+   "thickness": 18,
+   "shape": "round",
+   "open_mm": 4,
+   "fill_head_mm": 100
+  }
+ ]
+}
