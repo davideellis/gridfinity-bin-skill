@@ -1,0 +1,17 @@
+{
+ "name": "craftsman-locking-pliers",
+ "label": "Locking pliers",
+ "layout": "nest",
+ "balance": true,
+ "tools": [
+  {
+   "trace": "traces/craftsman.json",
+   "id": 0,
+   "name": "Craftsman locking pliers",
+   "depth": 14,
+   "thickness": 24,
+   "shape": "round",
+   "open_mm": 4
+  }
+ ]
+}
