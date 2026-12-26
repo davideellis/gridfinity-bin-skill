@@ -1,0 +1,28 @@
+{
+ "name": "groove-joint-pliers",
+ "label": "Groove-joint pliers",
+ "layout": "nest",
+ "split": true,
+ "orient": "vertical",
+ "balance": true,
+ "tools": [
+  {
+   "trace": "traces/groove.json",
+   "id": 0,
+   "name": "Groove-joint pliers",
+   "depth": 12,
+   "thickness": 18,
+   "shape": "round",
+   "open_mm": 4
+  },
+  {
+   "trace": "traces/husky-groove.json",
+   "id": 0,
+   "name": "Husky groove-joint pliers",
+   "depth": 12,
+   "thickness": 18,
+   "shape": "round",
+   "open_mm": 4
+  }
+ ]
+}
