@@ -1,0 +1,38 @@
+{
+ "name": "wrenches-12-14",
+ "max_top_mm": 35,
+ "angle": 32.5,
+ "end_grips": true,
+ "wrenches": [
+  {
+   "size": "12",
+   "length": 162.6,
+   "width": 25.1
+  },
+  {
+   "size": "12",
+   "length": 158.5,
+   "width": 24.5
+  },
+  {
+   "size": "13",
+   "length": 166.8,
+   "width": 25.1
+  },
+  {
+   "size": "13",
+   "length": 174.4,
+   "width": 26.4
+  },
+  {
+   "size": "14",
+   "length": 181.1,
+   "width": 28.8
+  },
+  {
+   "size": "14",
+   "length": 185.0,
+   "width": 29.3
+  }
+ ]
+}

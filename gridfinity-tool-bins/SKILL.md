@@ -201,6 +201,11 @@ at one end, beside each wrench. The front wall is cut down so the front wrenches
 At 48 deg and steeper each wrench gets its own slot: thin dividers at the same lean, rising to about
 half the height of the wrench in front, stop wrenches tipping when the drawer slams (a free-leaning
 wrench at 65 deg tips at about 0.5 g). Flatter racks lean freely; they need well over 1 g to tip.
+`"angle": deg` forces one lean for every rack in a drawer (the widest wrench sets the limit).
+`"end_grips": true` prints only two short holders, one under the aligned end (with the labels)
+and one as far out as still sits under the shortest wrench; the wrenches bridge the squares
+between them. About a third less plastic, same footprint. A group whose longest wrench would
+not balance on the two holders (lengths too spread, or all short) stays one whole rack.
 Tell the user to set racks in the drawer with the wrenches running front to back, so drawer
 movement pushes them along their length against the end walls, never over.
 Draft options: `"grip": true` cuts a spring tongue (two slits) into each divider tall enough to flex,

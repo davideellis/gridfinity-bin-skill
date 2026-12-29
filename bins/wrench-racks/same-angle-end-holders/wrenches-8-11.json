@@ -1,0 +1,43 @@
+{
+ "name": "wrenches-8-11",
+ "max_top_mm": 35,
+ "angle": 32.5,
+ "end_grips": true,
+ "wrenches": [
+  {
+   "size": "8",
+   "length": 121.3,
+   "width": 17.5
+  },
+  {
+   "size": "9",
+   "length": 123.7,
+   "width": 18.0
+  },
+  {
+   "size": "9",
+   "length": 132.2,
+   "width": 18.6
+  },
+  {
+   "size": "10",
+   "length": 141.9,
+   "width": 20.1
+  },
+  {
+   "size": "10",
+   "length": 140.5,
+   "width": 16.1
+  },
+  {
+   "size": "11",
+   "length": 150.5,
+   "width": 18.5
+  },
+  {
+   "size": "11",
+   "length": 150.0,
+   "width": 22.6
+  }
+ ]
+}

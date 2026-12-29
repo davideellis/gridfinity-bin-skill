@@ -49,7 +49,10 @@ DEFAULTS = {
     "grip": False,           # flexible tongues with a ridge in the dividers press each wrench
     "grip_interference": 0.3,  # how far the ridge reaches past the wrench face (estimated thickness)
     "tongue_w": 12.0,
-    "overhang_mm": 0.0,      # let the longest wrenches stick out of the open -x end this far
+    "overhang_mm": 0.0,
+    "angle": None,           # force one lean angle (deg), e.g. to match every rack in a drawer
+    "end_grips": False,      # print only a holder under each end of the wrenches (saves plastic)
+    "end_grip_units": 1,      # let the longest wrenches stick out of the open -x end this far
     "height_units": 3,       # bin body height (wrenches stand up out of it)
     "wall": 2.5,
     "end_wall": 1.6,         # walls at the ends of the slots (thinner: long wrenches)
@@ -98,6 +101,10 @@ def plan(wrenches, cfg):
         return all(z_b + w["W"] * math.sin(r) + w["t"] * math.cos(r) <= z_max for w in ws)
 
     th = cfg["max_angle"]
+    if cfg.get("angle"):
+        th = float(cfg["angle"])
+        if not fits(th):
+            raise SystemExit(f"ERROR: at {th} deg the widest wrench stands taller than the drawer allows")
     while th > cfg["min_angle"] and not fits(th):
         th -= 0.5
     if not fits(th):
@@ -294,19 +301,40 @@ def build(raw, out):
     ensure_dir(out)
     mb = __import__("make_bin")
     rotate = nx > cfg["max_units_x"] and ny <= cfg["max_units_x"] and nx <= cfg["max_units_y"]
-    if nx <= cfg["max_units_x"] or rotate:
-        sizes = [nx]
+    gap_note = None
+    if cfg["end_grips"]:
+        # two short holders: one under the aligned (+x, label) end, one as far out as still sits
+        # fully under the shortest wrench. The wrenches bridge the empty squares between them.
+        rotate = False
+        ng = int(cfg["end_grip_units"])
+        L_min = min(w["L"] for w in ws)
+        x_far_limit = x_s1 - c - L_min + 8.0            # far holder must start inside the shortest
+        j = next(j for j in range(nx) if -W / 2 + j * GRID >= x_far_limit)
+        if j + ng > nx - ng:
+            spans = [(0, nx)]
+        else:
+            spans = [(j, ng), (nx - ng, ng)]
+            gap_note = (nx - ng) - (j + ng)
+        L_max = max(w["L"] for w in ws)
+        far_edge = -W / 2 + j * GRID
+        if len(spans) > 1 and (x_s1 - c) - L_max / 2 < far_edge + 10:
+            spans, gap_note = [(0, nx)], None     # too short to bridge safely: one whole rack
+    elif nx <= cfg["max_units_x"] or rotate:
+        spans = [(0, nx)]
     else:
         # too long for the bed: cut into pieces at grid lines (the slots run straight through)
         k = math.ceil(nx / cfg["max_units_x"])
         sizes = [nx // k + (1 if i < nx % k else 0) for i in range(k)]
+        spans, c0 = [], 0
+        for n_ in sizes:
+            spans.append((c0, n_)); c0 += n_
+    sizes = [n_ for _, n_ in spans]
     grip_add, grip_cut, spots = None, None, []
     if cfg["grip"] and p["theta"] >= cfg["fins_from_deg"]:
         grip_add, grip_cut, spots = grip_parts(ws, ys, th, c, z_b, z_top, x_s1, cfg)
-    files, c0 = [], 0
-    for i, n in enumerate(sizes):
+    files = []
+    for i, (c0, n) in enumerate(spans):
         cx = ((c0 + (n - 1) / 2) - (nx - 1) / 2) * GRID
-        c0 += n
         piece = mb.bin_body(n, ny, z_top).translate((cx, 0, 0)) - cut_all
         if grip_add is not None:
             box3 = extrude(rounded_rect(n * GRID - BIN_GAP, H, OUTER_R, cx, 0), 0, z_top + 2)
@@ -319,7 +347,10 @@ def build(raw, out):
                 parts.append(("accent", acc, 2))
         if rotate:
             parts = [(nm, g.rotate((0, 0, 90)), f) for nm, g, f in parts]
-        sfx = f"_part{i + 1}of{len(sizes)}" if len(sizes) > 1 else ""
+        if cfg["end_grips"] and len(spans) > 1:
+            sfx = "_far-holder" if i == 0 else "_near-holder"
+        else:
+            sfx = f"_part{i + 1}of{len(sizes)}" if len(sizes) > 1 else ""
         write_3mf(os.path.join(out, stem + sfx + ".3mf"), parts, stem + sfx)
         write_stl(os.path.join(out, stem + sfx + "_bin.stl"), parts[0][1])
         if len(parts) > 1:
@@ -328,7 +359,8 @@ def build(raw, out):
     tops = [z_b + w["W"] * sn + w["t"] * cs - cfg["baseplate_top"] for w in ws]
     summary = {"name": name, "units": [nx, ny], "pieces": [[n, ny] for n in sizes], "files": files,
                "height_mm": z_top, "angle_deg": p["theta"], "grip_tongues": len(spots),
-               "overhang_mm": round(overhang, 1),
+               "overhang_mm": round(overhang, 1), "empty_squares_between_holders": gap_note,
+               "spans": spans,
                "tallest_above_baseplate_mm": round(max(tops), 1),
                "wrenches": [{"size": w["size"], "pitch_mm": round((ys[i] - ys[i - 1]) if i else 0, 1),
                              "top_above_baseplate_mm": round(tops[i], 1)} for i, w in enumerate(ws)]}
@@ -336,17 +368,23 @@ def build(raw, out):
     preview(os.path.join(out, stem + "_preview.png"), W, H, x_s0, x_s1, ys, ws, th, z_b, z_top,
             prof, lab, f"{name}  |  {nx}x{ny} units, {z_top:g} mm tall, wrenches lean {p['theta']:g} deg"
             + (f", sticks out {overhang:.0f} mm" if overhang else "") + (f", {len(spots)} grip tongues" if spots else ""),
-            grips=spots)
+            grips=spots, spans=(spans if cfg["end_grips"] else None), nx=nx)
     return summary
 
 
-def preview(path, W, H, x0, x1, ys, ws, th, z_b, z_top, prof, lab, title, grips=None):
+def preview(path, W, H, x0, x1, ys, ws, th, z_b, z_top, prof, lab, title, grips=None, spans=None, nx=1):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     span = W / 2 - min(-W / 2, min(x1 - 1.2 - w["L"] for w in ws))
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 5.5), gridspec_kw={"width_ratios": [span, H * 0.9]})
-    a1.add_patch(geom_patch(rounded_rect(W, H, OUTER_R), fc="#d9d9d9", ec="#555"))
+    if spans:
+        a1.add_patch(geom_patch(rounded_rect(W, H, OUTER_R), fc="none", ec="#bbb", ls="--"))
+        for c0, n in spans:
+            cx = ((c0 + (n - 1) / 2) - (nx - 1) / 2) * GRID
+            a1.add_patch(geom_patch(rounded_rect(n * GRID - BIN_GAP, H, OUTER_R, cx, 0), fc="#d9d9d9", ec="#555"))
+    else:
+        a1.add_patch(geom_patch(rounded_rect(W, H, OUTER_R), fc="#d9d9d9", ec="#555"))
     sn, cs = math.sin(th), math.cos(th)
     for w, yb in zip(ws, ys):
         # top view: each wrench shows as the strip between its bottom edge and its top edge
