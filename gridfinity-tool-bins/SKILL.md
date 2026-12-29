@@ -241,7 +241,11 @@ heads plus a visible label strip. Handle size is estimated (half the open-end wi
 box thickness) unless `handle_width` / `handle_thickness` are given per wrench. The script slides
 the wrenches along the grid to land both holders on every handle; if a wrench is too short for a
 second holder it must balance on the label holder, otherwise it says to split it off. Pieces:
-`_label-holder` (two-colour) and `_far-holder-N`.
+`_label-holder` (two-colour) and `_far-holder-N`. For short wrenches whose handles don't reach across
+two squares, set `"single_holder": true`: one holder, one square wide, under every wrench's balance
+point (summary: `balance_margin_mm`). The user wants this for full-length 9 mm and smaller.
+User's measured handle thickness: full-length 12-20 = 6.5, 10-11 = 5.5, 4-9 = 4; stubbies 10-14 = 5,
+8-9 = 4, 7 and smaller = 3.5.
 
 **Slot style (stepped end blocks).** With `"end_grips": true, "stagger": true` the rack becomes a
 1-square label column under the aligned ends plus small end blocks that step out row by row,

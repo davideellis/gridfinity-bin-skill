@@ -61,6 +61,7 @@ DEFAULTS = {
     "min_support": 15.0,       # each holder grips at least this much handle (heads get pockets)
     "slot_capture": 0.6,       # holder top: this share of the handle's height in its slot
     "min_slot_depth": 5.0,
+    "single_holder": False,    # short wrenches: only the label holder, under every balance point
     "label_height": 4.0,       # cap height of the size numbers
     "label_gap": 0.9,          # solid between a label and the slots next to it
     "wall": 2.0,
@@ -202,6 +203,16 @@ def build(raw, out):
             return (max(a, hz[i][0]) + min(b, hz[i][1])) / 2
 
         every = list(range(len(ws)))
+        def balance(k):                                    # worst distance from mid-wrench to a holder edge
+            a, b = col(k)
+            return min(min(x_al + ws[i]["L"] / 2 - max(a, hz[i][0]),
+                           min(b, hz[i][1]) - x_al - ws[i]["L"] / 2) for i in every)
+        if cfg["single_holder"]:
+            kn = max(range(nx), key=balance)
+            if balance(kn) < 6:
+                return "one holder can't sit under the balance point of every wrench; split the set"
+            return {"off": off, "nx": nx, "Wg": Wg, "x_al": x_al, "hz": hz, "col": col, "kn": kn,
+                    "far": {}, "notes": [], "balance": balance(kn)}
         kn = next((k for k in range(nx) if all(ov(k, i) >= sup for i in every)), None)
         if kn is None:
             return "no one-square spot is under every handle; split off the shortest wrenches"
@@ -234,7 +245,7 @@ def build(raw, out):
     if not good:
         raise SystemExit("ERROR: " + next(t for t in tries if isinstance(t, str)))
     # every row with its own far holder first, then the smallest area, then holders spread wide
-    X = min(good, key=lambda t: (len(t["notes"]), t["nx"],
+    X = min(good, key=lambda t: (len(t["notes"]), t["nx"], -round(t.get("balance", 0), 1),
                                  -sum(t["far"].values()) + t["kn"] * len(t["far"]), t["off"]))
     nx, Wg, x_al, hz, col, kn, far, notes = (X[k] for k in ("nx", "Wg", "x_al", "hz", "col", "kn", "far", "notes"))
     hz_raw = ([x_al + cfg["box_len_frac"] * w["W"] + 1 for w in ws],          # head pockets end here
@@ -342,6 +353,7 @@ def build(raw, out):
                "pieces": [{"file": f, "col": k, "row": rr, "rows": nr, "kind": kind}
                           for f, (k, rr, nr, kind) in zip(files, pieces)],
                "plastic_cm3": round(sum(vols) / 1000, 1), "free_squares": free,
+               "balance_margin_mm": round(X["balance"], 1) if "balance" in X else None,
                "tallest_above_baseplate_mm": round(max(tops), 1), "notes": notes,
                "placement": [{"size": w["size"], "L": w["L"], "W": w["W"], "t": w["t"], "Wh": w["Wh"],
                               "th": w["th"], "x_box_end": x_al, "yb": float(g["B"][0]), "z_b": z_b}
