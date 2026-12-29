@@ -46,6 +46,10 @@ DEFAULTS = {
     "fins_from_deg": 48.0,   # at this lean and steeper (dividers print fine), each wrench gets its own slot
     "fin": 1.4,              # slot divider thickness
     "fin_capture": 0.5,      # dividers rise to this share of the wrench in front's height
+    "grip": False,           # flexible tongues with a ridge in the dividers press each wrench
+    "grip_interference": 0.3,  # how far the ridge reaches past the wrench face (estimated thickness)
+    "tongue_w": 12.0,
+    "overhang_mm": 0.0,      # let the longest wrenches stick out of the open -x end this far
     "height_units": 3,       # bin body height (wrenches stand up out of it)
     "wall": 2.5,
     "end_wall": 1.6,         # walls at the ends of the slots (thinner: long wrenches)
@@ -152,8 +156,53 @@ def slotted_profile(ws, ys, th, c, z_b, z_top, H, y_in1, cfg):
     return cav
 
 
+def grip_parts(ws, ys, th, c, z_b, z_top, x_end, cfg):
+    """Spring tongues in the dividers. Two slits cut a tongue out of a divider; a small ridge on its
+    back face reaches into the slot behind and presses that wrench against its own back divider,
+    so it can't rattle. Wrenches sit against the +x end (the label strip), so tongues are placed
+    at 30 % and 70 % of each wrench's length measured from there."""
+    sn, cs = math.sin(th), math.cos(th)
+    u, m, n = np.array([cs, sn]), np.array([-sn, cs]), np.array([sn, -cs])
+    top = z_top + 1
+    def up(pt): return pt + u * ((top - pt[1]) / sn)
+    adds, cuts, count, spots = [], [], 0, []
+    perm = np.array([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0]], dtype=float)
+    for i in range(len(ws) - 1):
+        w, wn = ws[i], ws[i + 1]
+        B = np.array([ys[i], z_b]); Fn = np.array([ys[i + 1], z_b]) + (wn["t"] + c) * m
+        h = min(z_top, z_b + cfg["fin_capture"] * (w["W"] * sn + w["t"] * cs))
+        h = max(h, z_b + 4.0)
+        if h - z_b < 7.0:
+            continue                              # too short to flex; small wrenches barely rattle
+        fin = Polygon([tuple(B), tuple(up(B)), tuple(up(Fn)), tuple(Fn)]).intersection(box(-999, 0, 999, h))
+        zs = max(z_b + 2.0, Fn[1] + 0.8)          # tongue stays joined to the divider below this
+        if h - zs < 5.0:
+            continue
+        slit = fin.buffer(0.37, join_style=2).intersection(box(-999, zs, 999, top))
+        # ridge on the fin's back face (the line through Fn along u), near the top of the fin
+        s_top = (h - 1.5 - Fn[1]) / sn
+        P = Fn + u * s_top
+        prot = c + cfg["grip_interference"]
+        # base sunk into the fin, corners just off its face so the union has no coplanar edges
+        ridge = Polygon([tuple(P - u * 4.0 - n * 0.6), tuple(P - u * 4.0 + n * 0.15), tuple(P + n * prot),
+                         tuple(P + u * 1.0 + n * 0.15), tuple(P + u * 1.0 - n * 0.6)])
+        for frac in (0.3, 0.7):
+            xc = x_end - c - frac * wn["L"]
+            tw = cfg["tongue_w"]
+            for xa in (xc - tw / 2 - 0.6, xc + tw / 2):
+                cuts.append(extrude(slit, xa, xa + 0.6).transform(perm))
+            adds.append(extrude(ridge, xc - tw / 2 + 1.0, xc + tw / 2 - 1.0).transform(perm))
+            count += 1
+            spots.append((xc, float(P[0])))
+    if not adds:
+        return None, None, []
+    return (Manifold.batch_boolean(adds, OpType.Add), Manifold.batch_boolean(cuts, OpType.Add), spots)
+
+
 def units_for(p, cfg):
-    nx = math.ceil((p["length_x"] + cfg["label_strip"] + 2 * cfg["end_wall"] + BIN_GAP) / GRID - 1e-9)
+    ov = min(cfg["overhang_mm"], 0.35 * max(w["L"] for w in p["ws"]))   # keep the balance point inside
+    ends = 2 * cfg["end_wall"] if not ov else cfg["end_wall"]
+    nx = math.ceil((p["length_x"] - ov + cfg["label_strip"] + ends + BIN_GAP) / GRID - 1e-9)
     ny = math.ceil((p["depth_y"] + 2 * cfg["wall"] + BIN_GAP) / GRID - 1e-9)
     return nx, ny
 
@@ -178,7 +227,13 @@ def build(raw, out):
     x_lab0 = x_in1 - cfg["label_strip"]          # label strip at +x
     x_s0 = x_in0                                  # slots run from the -x end wall ...
     x_s1 = x_lab0                                 # ... to the label strip
-    if x_s1 - x_s0 < p["length_x"] - 1e-6:
+    overhang = 0.0
+    if cfg["overhang_mm"]:
+        x_s0 = -W / 2 - 1                         # open end: no wall, wrenches stick out
+        overhang = max(0.0, p["length_x"] - (x_s1 + W / 2))
+        if overhang > 0.35 * max(w["L"] for w in p["ws"]) + 1e-6:
+            raise SystemExit("ERROR: too much overhang, the wrenches would tip out")
+    elif x_s1 - x_s0 < p["length_x"] - 1e-6:
         raise SystemExit("ERROR: rack too short for the longest wrench")
 
     # floor profile in (y, z): front ledge, a notch under each wrench, then the back wall
@@ -245,11 +300,17 @@ def build(raw, out):
         # too long for the bed: cut into pieces at grid lines (the slots run straight through)
         k = math.ceil(nx / cfg["max_units_x"])
         sizes = [nx // k + (1 if i < nx % k else 0) for i in range(k)]
+    grip_add, grip_cut, spots = None, None, []
+    if cfg["grip"] and p["theta"] >= cfg["fins_from_deg"]:
+        grip_add, grip_cut, spots = grip_parts(ws, ys, th, c, z_b, z_top, x_s1, cfg)
     files, c0 = [], 0
     for i, n in enumerate(sizes):
         cx = ((c0 + (n - 1) / 2) - (nx - 1) / 2) * GRID
         c0 += n
         piece = mb.bin_body(n, ny, z_top).translate((cx, 0, 0)) - cut_all
+        if grip_add is not None:
+            box3 = extrude(rounded_rect(n * GRID - BIN_GAP, H, OUTER_R, cx, 0), 0, z_top + 2)
+            piece = (piece + (grip_add ^ box3)) - grip_cut
         parts = [("bin", piece, 1)]
         if acc_all is not None:
             clip = extrude(rounded_rect(n * GRID - BIN_GAP, H, OUTER_R, cx, 0), -1, z_top + 2)
@@ -266,29 +327,37 @@ def build(raw, out):
         files.append(stem + sfx + ".3mf")
     tops = [z_b + w["W"] * sn + w["t"] * cs - cfg["baseplate_top"] for w in ws]
     summary = {"name": name, "units": [nx, ny], "pieces": [[n, ny] for n in sizes], "files": files,
-               "height_mm": z_top, "angle_deg": p["theta"],
+               "height_mm": z_top, "angle_deg": p["theta"], "grip_tongues": len(spots),
+               "overhang_mm": round(overhang, 1),
                "tallest_above_baseplate_mm": round(max(tops), 1),
                "wrenches": [{"size": w["size"], "pitch_mm": round((ys[i] - ys[i - 1]) if i else 0, 1),
                              "top_above_baseplate_mm": round(tops[i], 1)} for i, w in enumerate(ws)]}
     json.dump(summary, open(os.path.join(out, stem + "_summary.json"), "w"), indent=1)
     preview(os.path.join(out, stem + "_preview.png"), W, H, x_s0, x_s1, ys, ws, th, z_b, z_top,
-            prof, lab, f"{name}  |  {nx}x{ny} units, {z_top:g} mm tall, wrenches lean {p['theta']:g} deg")
+            prof, lab, f"{name}  |  {nx}x{ny} units, {z_top:g} mm tall, wrenches lean {p['theta']:g} deg"
+            + (f", sticks out {overhang:.0f} mm" if overhang else "") + (f", {len(spots)} grip tongues" if spots else ""),
+            grips=spots)
     return summary
 
 
-def preview(path, W, H, x0, x1, ys, ws, th, z_b, z_top, prof, lab, title):
+def preview(path, W, H, x0, x1, ys, ws, th, z_b, z_top, prof, lab, title, grips=None):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 5.5), gridspec_kw={"width_ratios": [W, H * 0.9]})
+    span = W / 2 - min(-W / 2, min(x1 - 1.2 - w["L"] for w in ws))
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 5.5), gridspec_kw={"width_ratios": [span, H * 0.9]})
     a1.add_patch(geom_patch(rounded_rect(W, H, OUTER_R), fc="#d9d9d9", ec="#555"))
     sn, cs = math.sin(th), math.cos(th)
     for w, yb in zip(ws, ys):
         # top view: each wrench shows as the strip between its bottom edge and its top edge
-        a1.add_patch(plt.Rectangle((x0, yb - w["t"] * sn), w["L"], w["W"] * cs + w["t"] * sn,
+        a1.add_patch(plt.Rectangle((x1 - 1.2 - w["L"], yb - w["t"] * sn), w["L"], w["W"] * cs + w["t"] * sn,
                                    fc="#b9c2c9", ec="#555", lw=0.5, alpha=0.6))
     a1.add_patch(geom_patch(lab, fc="#e8692a", ec="none"))
-    a1.set_xlim(-W / 2 - 3, W / 2 + 3); a1.set_ylim(-H / 2 - 3, H / 2 + 3)
+    lo = min(-W / 2, min(x1 - 1.2 - w["L"] for w in ws))
+    if grips:
+        for gx, gy in grips:
+            a1.plot([gx - 6, gx + 6], [gy, gy], color="#2a7de8", lw=2)
+    a1.set_xlim(lo - 3, W / 2 + 3); a1.set_ylim(-H / 2 - 3, H / 2 + 3)
     a1.set_aspect("equal"); a1.axis("off"); a1.set_title("top view (front of rack at the bottom)", fontsize=8)
     # side section
     py = [p[0] for p in prof]; pz = [p[1] for p in prof]
