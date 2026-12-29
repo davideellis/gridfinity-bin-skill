@@ -198,6 +198,18 @@ wrench under the drawer clearance, so ask for the drawer height (top of baseplat
 drawer above) and pass it as `"max_top_mm"`. Size numbers print in the second colour on a strip
 at one end, beside each wrench. The front wall is cut down so the front wrenches are easy to pinch.
 
+At 48 deg and steeper each wrench gets its own slot: thin dividers at the same lean, rising to about
+half the height of the wrench in front, stop wrenches tipping when the drawer slams (a free-leaning
+wrench at 65 deg tips at about 0.5 g). Flatter racks lean freely; they need well over 1 g to tip.
+Tell the user to set racks in the drawer with the wrenches running front to back, so drawer
+movement pushes them along their length against the end walls, never over.
+Draft options: `"grip": true` cuts a spring tongue (two slits) into each divider tall enough to flex,
+with a ridge that reaches 0.3 mm past the wrench behind it (needs real thicknesses to be right;
+PETG springs better than PLA). `"overhang_mm": N` opens the -x end so the longest wrenches stick
+out up to N mm (never more than 35 % of their length): a shorter rack, but the overhang needs free
+space, like the leftover gap at a drawer wall; set an overhang rack with the wrenches running side
+to side so drawer movement can't slide them out of the open end.
+
 ```json
 {"name": "wrenches-4-12", "max_top_mm": 30,
  "wrenches": [{"size": "4", "length": 80}, {"size": "10", "length": 142, "width": 21, "thickness": 7}]}
