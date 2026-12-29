@@ -231,6 +231,18 @@ and offer a small rack as a test print first. Group by size so one wide wrench d
 whole rack; try groupings and keep the one with the fewest squares. Racks longer than the bed
 are cut into pieces at grid lines like split bins. Defaults: clearance 1.2, 3 units tall.
 
+**Handle rail (the user's preferred wrench style).** `scripts/wrench_rail.py rail.json --out DIR`
+holds each wrench by its handle, like a wrench rail in a tool chest: a 1-square label holder just
+past the aligned box ends, with each size printed on top in front of its own slot, and far holders
+that step out row by row under each row's handles, as far out as the shortest wrench in that row
+allows. Heads hang clear of the baseplate between and beyond the holders (they get pockets where
+they pass over one). The angle is the one that needs the fewest rows; slots are spaced for the
+heads plus a visible label strip. Handle size is estimated (half the open-end width, 0.7 of the
+box thickness) unless `handle_width` / `handle_thickness` are given per wrench. The script slides
+the wrenches along the grid to land both holders on every handle; if a wrench is too short for a
+second holder it must balance on the label holder, otherwise it says to split it off. Pieces:
+`_label-holder` (two-colour) and `_far-holder-N`.
+
 **Slot style (stepped end blocks).** With `"end_grips": true, "stagger": true` the rack becomes a
 1-square label column under the aligned ends plus small end blocks that step out row by row,
 each sitting under its own row's shortest wrench (like a wrench rail). Blocks in neighbouring rows
