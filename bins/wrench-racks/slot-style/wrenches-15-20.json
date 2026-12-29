@@ -1,0 +1,43 @@
+{
+ "name": "wrenches-15-20",
+ "max_top_mm": 35,
+ "end_grips": true,
+ "stagger": true,
+ "wrenches": [
+  {
+   "size": "15",
+   "length": 194.2,
+   "width": 30.7
+  },
+  {
+   "size": "15",
+   "length": 194.9,
+   "width": 30.7
+  },
+  {
+   "size": "16",
+   "length": 198.6,
+   "width": 32.1
+  },
+  {
+   "size": "17",
+   "length": 214.0,
+   "width": null
+  },
+  {
+   "size": "18",
+   "length": 229.0,
+   "width": null
+  },
+  {
+   "size": "19",
+   "length": 233.0,
+   "width": null
+  },
+  {
+   "size": "20",
+   "length": 246.1,
+   "width": 41.0
+  }
+ ]
+}

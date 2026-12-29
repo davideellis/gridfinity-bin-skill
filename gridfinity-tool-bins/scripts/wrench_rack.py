@@ -53,7 +53,8 @@ DEFAULTS = {
     "angle": None,           # force one lean angle (deg), e.g. to match every rack in a drawer
     "end_grips": False,      # print only a holder under each end of the wrenches (saves plastic)
     "end_grip_units": 1,
-    "keeper": True,          # on end holders: a front wall with a lip that leans over the front wrench      # let the longest wrenches stick out of the open -x end this far
+    "keeper": True,
+    "stagger": False,        # end holders: far holders step out row by row under each row's wrench ends          # on end holders: a front wall with a lip that leans over the front wrench      # let the longest wrenches stick out of the open -x end this far
     "height_units": 3,       # bin body height (wrenches stand up out of it)
     "wall": 2.5,
     "end_wall": 1.6,         # walls at the ends of the slots (thinner: long wrenches)
@@ -320,6 +321,48 @@ def build(raw, out):
         far_edge = -W / 2 + j * GRID
         if len(spans) > 1 and (x_s1 - c) - L_max / 2 < far_edge + 10:
             spans, gap_note = [(0, nx)], None     # too short to bridge safely: one whole rack
+        if cfg["stagger"]:
+            # like a wrench rail: the far holders follow the wrench ends row by row (grid rows across
+            # the stack), so each row's holder sits under its own shortest wrench, and the corner past
+            # the short wrenches stays free for other bins
+            spans = [(nx - ng, ng, 0, ny)]
+            rows = {}
+            for w, yb in zip(ws, ys):
+                r = min(ny - 1, max(0, int((yb + H / 2) // GRID)))
+                rows.setdefault(r, []).append(w)
+            far = {}
+            for r, rw in rows.items():
+                lmin, lmax = min(w["L"] for w in rw), max(w["L"] for w in rw)
+                # farthest-out holder that still has 15 mm under the shortest wrench's far end
+                lim = x_s1 - c - lmin + 15.0
+                k = next((k for k in range(nx) if -W / 2 + (k + 1) * GRID - BIN_GAP - cfg["wall"] >= lim), None)
+                if k is None or k > nx - ng - 1:
+                    raise SystemExit("ERROR: some wrenches are too short to reach a far holder")
+                if (x_s1 - c) - lmax / 2 < max(-W / 2 + k * GRID, x_s1 - c - lmax) + 10:
+                    raise SystemExit(f"ERROR: row {r}: the longest wrench would tip off its far holder")
+                far[r] = k
+            r = 0
+            for r0 in sorted(far):
+                pass
+            run = []
+            for r_ in range(ny):
+                k = far.get(r_)
+                if run and (k is None or k != run[0][1] or r_ != run[-1][0] + 1):
+                    spans.append((run[0][1], 1, run[0][0], len(run))); run = []
+                if k is not None:
+                    run.append((r_, k))
+            if run:
+                spans.append((run[0][1], 1, run[0][0], len(run)))
+            covered = set()
+            for w, yb in zip(ws, ys):
+                y_lo, y_hi = yb - w["t"] * sn, yb + w["W"] * cs
+                x_lo = x_s1 - c - w["L"]
+                for cc in range(nx):
+                    for rr in range(ny):
+                        cx0, cy0 = -W / 2 + cc * GRID, -H / 2 + rr * GRID
+                        if cx0 + GRID > x_lo and cy0 < y_hi and cy0 + GRID > y_lo:
+                            covered.add((cc, rr))
+            gap_note = nx * ny - len(covered)       # squares nothing covers: free for other bins
     elif nx <= cfg["max_units_x"] or rotate:
         spans = [(0, nx)]
     else:
@@ -329,39 +372,46 @@ def build(raw, out):
         spans, c0 = [], 0
         for n_ in sizes:
             spans.append((c0, n_)); c0 += n_
-    sizes = [n_ for _, n_ in spans]
+    spans = [sp if len(sp) == 4 else (sp[0], sp[1], 0, ny) for sp in spans]
+    sizes = [sp[1] for sp in spans]
     grip_add, grip_cut, spots = None, None, []
     if cfg["grip"] and p["theta"] >= cfg["fins_from_deg"]:
         grip_add, grip_cut, spots = grip_parts(ws, ys, th, c, z_b, z_top, x_s1, cfg)
     files = []
-    for i, (c0, n) in enumerate(spans):
+    for i, (c0, n, r0, mrows) in enumerate(spans):
         cx = ((c0 + (n - 1) / 2) - (nx - 1) / 2) * GRID
-        piece = mb.bin_body(n, ny, z_top).translate((cx, 0, 0)) - cut_all
-        if cfg["end_grips"] and len(spans) > 1 and cfg["keeper"]:
+        cy = ((r0 + (mrows - 1) / 2) - (ny - 1) / 2) * GRID
+        Hp = mrows * GRID - BIN_GAP
+        piece = mb.bin_body(n, mrows, z_top).translate((cx, cy, 0)) - cut_all
+        if cfg["end_grips"] and len(spans) > 1 and cfg["keeper"] and r0 == 0:
             # the front of each holder comes back up to full height with a lip that leans back over
             # the front wrench at 45 deg (or parallel to it on steep racks): a slam can't throw the
             # stack forward out of the slots. The lip never reaches into a wrench's slot, so wrenches
             # still drop straight in; between the holders the front stays open for grabbing.
             slope = min(1.0, 1.0 / math.tan(th))
             yk, z1 = ledge
-            kp = Polygon([(-H / 2 - 1, z1 - 0.5), (yk, z1 - 0.5), (yk, z1),
+            zk = max(z1 - 0.5, 5.0)            # stay above the foot (z 4.75), or the lip leaves a sliver
+            kp = Polygon([(-H / 2 - 1, zk), (yk, zk), (yk, max(z1, zk + 0.1)),
                           (yk + (z_top - z1) * slope, z_top), (-H / 2 - 1, z_top)])
-            keep = extrude(kp, cx - n * GRID / 2, cx + n * GRID / 2).transform(
+            xk = (n * GRID - BIN_GAP) / 2 - 0.3      # just inside the side faces: no coplanar seams
+            keep = extrude(kp, cx - xk, cx + xk).transform(
                 np.array([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0]], dtype=float))
-            keep = keep ^ extrude(rounded_rect(n * GRID - BIN_GAP, H, OUTER_R, cx, 0), 0, z_top)
+            keep = keep ^ extrude(rounded_rect(n * GRID - BIN_GAP, Hp, OUTER_R, cx, cy), 0, z_top)
             piece = piece + keep
         if grip_add is not None:
-            box3 = extrude(rounded_rect(n * GRID - BIN_GAP, H, OUTER_R, cx, 0), 0, z_top + 2)
+            box3 = extrude(rounded_rect(n * GRID - BIN_GAP, Hp, OUTER_R, cx, cy), 0, z_top + 2)
             piece = (piece + (grip_add ^ box3)) - grip_cut
         parts = [("bin", piece, 1)]
         if acc_all is not None:
-            clip = extrude(rounded_rect(n * GRID - BIN_GAP, H, OUTER_R, cx, 0), -1, z_top + 2)
+            clip = extrude(rounded_rect(n * GRID - BIN_GAP, Hp, OUTER_R, cx, cy), -1, z_top + 2)
             acc = acc_all ^ clip
             if not acc.is_empty():
                 parts.append(("accent", acc, 2))
         if rotate:
             parts = [(nm, g.rotate((0, 0, 90)), f) for nm, g, f in parts]
-        if cfg["end_grips"] and len(spans) > 1:
+        if cfg["end_grips"] and cfg["stagger"]:
+            sfx = "_near-holder" if i == 0 else f"_far-holder-{i}"
+        elif cfg["end_grips"] and len(spans) > 1:
             sfx = "_far-holder" if i == 0 else "_near-holder"
         else:
             sfx = f"_part{i + 1}of{len(sizes)}" if len(sizes) > 1 else ""
@@ -371,7 +421,7 @@ def build(raw, out):
             write_stl(os.path.join(out, stem + sfx + "_accent.stl"), parts[1][1])
         files.append(stem + sfx + ".3mf")
     tops = [z_b + w["W"] * sn + w["t"] * cs - cfg["baseplate_top"] for w in ws]
-    summary = {"name": name, "units": [nx, ny], "pieces": [[n, ny] for n in sizes], "files": files,
+    summary = {"name": name, "units": [nx, ny], "pieces": [[sp[1], sp[3]] for sp in spans], "files": files,
                "height_mm": z_top, "angle_deg": p["theta"], "grip_tongues": len(spots),
                "overhang_mm": round(overhang, 1), "empty_squares_between_holders": gap_note,
                "spans": spans,
@@ -387,6 +437,7 @@ def build(raw, out):
 
 
 def preview(path, W, H, x0, x1, ys, ws, th, z_b, z_top, prof, lab, title, grips=None, spans=None, nx=1):
+    len_rows = int(round((H + BIN_GAP) / GRID))
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -394,9 +445,11 @@ def preview(path, W, H, x0, x1, ys, ws, th, z_b, z_top, prof, lab, title, grips=
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 5.5), gridspec_kw={"width_ratios": [span, H * 0.9]})
     if spans:
         a1.add_patch(geom_patch(rounded_rect(W, H, OUTER_R), fc="none", ec="#bbb", ls="--"))
-        for c0, n in spans:
+        for c0, n, r0, mr in spans:
             cx = ((c0 + (n - 1) / 2) - (nx - 1) / 2) * GRID
-            a1.add_patch(geom_patch(rounded_rect(n * GRID - BIN_GAP, H, OUTER_R, cx, 0), fc="#d9d9d9", ec="#555"))
+            cy = ((r0 + (mr - 1) / 2) - (len_rows - 1) / 2) * GRID
+            a1.add_patch(geom_patch(rounded_rect(n * GRID - BIN_GAP, mr * GRID - BIN_GAP, OUTER_R, cx, cy),
+                                    fc="#d9d9d9", ec="#555"))
     else:
         a1.add_patch(geom_patch(rounded_rect(W, H, OUTER_R), fc="#d9d9d9", ec="#555"))
     sn, cs = math.sin(th), math.cos(th)

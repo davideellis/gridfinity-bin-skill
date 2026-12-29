@@ -231,6 +231,14 @@ and offer a small rack as a test print first. Group by size so one wide wrench d
 whole rack; try groupings and keep the one with the fewest squares. Racks longer than the bed
 are cut into pieces at grid lines like split bins. Defaults: clearance 1.2, 3 units tall.
 
+**Slot style (stepped end blocks).** With `"end_grips": true, "stagger": true` the rack becomes a
+1-square label column under the aligned ends plus small end blocks that step out row by row,
+each sitting under its own row's shortest wrench (like a wrench rail). Blocks in neighbouring rows
+that land in the same column merge into one bin; the keeper lip goes on the front-row pieces.
+The corner past the short wrenches stays empty for other bins, and the summary reports how many
+squares nothing covers. Use it whenever a group's lengths spread too far for one far holder
+(the plain end-holder mode falls back to a full rack then). Files: `_near-holder` and `_far-holder-N`.
+
 ## Arranging tools by hand
 
 When the user describes a specific arrangement ("knives below the other three"), use
