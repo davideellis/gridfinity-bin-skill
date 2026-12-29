@@ -1,0 +1,21 @@
+{
+ "name": "wrenches-4-6",
+ "max_top_mm": 35,
+ "wrenches": [
+  {
+   "size": "4",
+   "length": 80.0,
+   "width": 10.1
+  },
+  {
+   "size": "5",
+   "length": 81.2,
+   "width": 11.1
+  },
+  {
+   "size": "6",
+   "length": 101.5,
+   "width": 14.2
+  }
+ ]
+}
