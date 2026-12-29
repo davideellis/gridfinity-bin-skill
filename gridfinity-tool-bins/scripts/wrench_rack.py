@@ -43,6 +43,9 @@ DEFAULTS = {
     "max_angle": 65.0,       # steeper than this and wrenches are awkward to lift out
     "min_angle": 12.0,
     "min_pitch": 7.5,        # room for a readable size label per wrench
+    "fins_from_deg": 48.0,   # at this lean and steeper (dividers print fine), each wrench gets its own slot
+    "fin": 1.4,              # slot divider thickness
+    "fin_capture": 0.5,      # dividers rise to this share of the wrench in front's height
     "height_units": 3,       # bin body height (wrenches stand up out of it)
     "wall": 2.5,
     "end_wall": 1.6,         # walls at the ends of the slots (thinner: long wrenches)
@@ -102,13 +105,51 @@ def plan(wrenches, cfg):
     ys, y = [], (ws[0]["t"] + c) * sn + 0.5
     for i, w in enumerate(ws):
         if i:
-            y += max((w["t"] + c) / sn, cfg["min_pitch"])
+            fin = cfg["fin"] if th >= cfg["fins_from_deg"] else 0.0
+            y += max((w["t"] + c + fin) / sn, cfg["min_pitch"])
         ys.append(y)
     run = (z_top - z_b) / math.tan(r)            # back wall: from the floor to the top
     back = ys[-1] + max(run, ws[-1]["W"] * cs) + 0.5
     length = max(w["L"] for w in ws) + 2 * c
     return {"theta": th, "ws": ws, "ys": ys, "depth_y": back, "length_x": length,
             "z_b": z_b, "z_top": z_top, "z_max": z_max}
+
+
+def slotted_profile(ws, ys, th, c, z_b, z_top, H, y_in1, cfg):
+    """Cross-section of the cavity when every wrench has its own slanted slot.
+
+    A slot is the band one wrench (plus clearance) occupies, from its bottom edge up through the
+    top. Between slots stand thin dividers at the same lean; they hold each wrench from tipping
+    either way (drawer slams), and they only rise to about half the height of the wrench in front
+    of them, so every wrench still sticks up well clear to grab. The block behind the last slot
+    stays full height as the back wall."""
+    sn, cs = math.sin(th), math.cos(th)
+    u, m = np.array([cs, sn]), np.array([-sn, cs])
+    top = z_top + 1
+    def up(pt):                          # carry a point up the lean to above the top
+        return pt + u * ((top - pt[1]) / sn)
+    slabs, opens = [], []
+    for i, (w, yb) in enumerate(zip(ws, ys)):
+        B = np.array([yb, z_b]); F = B + (w["t"] + c) * m
+        slabs.append(Polygon([tuple(B), tuple(up(B)), tuple(up(F)), tuple(F)]))
+        h = min(z_top, z_b + cfg["fin_capture"] * (w["W"] * sn + w["t"] * cs))
+        h = max(h, z_b + 4.0)
+        if i + 1 < len(ws):
+            # divider between this slot and the next: cut down to h above that height
+            Bn = np.array([ys[i + 1], z_b]); Fn = Bn + (ws[i + 1]["t"] + c) * m
+            fin = Polygon([tuple(B), tuple(up(B)), tuple(up(Fn)), tuple(Fn)])
+            opens.append(fin.intersection(box(-H, h, H, top)))
+        if i == 0:
+            # the block in front of the first slot is cut down to the same height
+            opens.append(box(-H / 2 - 1, h, F[0] + 0.01, top).union(
+                Polygon([tuple(F), tuple(up(F)), (-H / 2 - 1, top), (-H / 2 - 1, h)]).intersection(
+                    box(-H, h, H, top))))
+    from shapely.ops import unary_union
+    cav = unary_union(slabs + opens).buffer(0.01).buffer(-0.01)
+    cav = cav.intersection(box(-H / 2 - 1, 0, y_in1, top))
+    if cav.geom_type != "Polygon":
+        cav = max(cav.geoms, key=lambda g: g.area)
+    return cav
 
 
 def units_for(p, cfg):
@@ -163,6 +204,9 @@ def build(raw, out):
         prof.append((y_wall, z_top + 1))
     prof.append((-H / 2 - 1, z_top + 1))
     cav_yz = Polygon(prof).buffer(0)
+    if p["theta"] >= cfg["fins_from_deg"]:
+        cav_yz = slotted_profile(ws, ys, th, c, z_b, z_top, H, y_in1, cfg)
+        prof = list(cav_yz.exterior.coords)
 
     # extrude the (y, z) profile along x: draw it in the x-y plane as (y, z), extrude along z
     # over the slot length, then permute axes (y, z, x) -> (x, y, z)
