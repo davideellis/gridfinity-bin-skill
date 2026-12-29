@@ -1,0 +1,66 @@
+{
+ "name": "wrenches-10-14",
+ "max_top_mm": 35,
+ "wrenches": [
+  {
+   "size": "10",
+   "length": 141.9,
+   "width": 20.1,
+   "handle_thickness": 5.5
+  },
+  {
+   "size": "10",
+   "length": 140.5,
+   "width": 16.1,
+   "handle_thickness": 5.5
+  },
+  {
+   "size": "11",
+   "length": 150.5,
+   "width": 18.5,
+   "handle_thickness": 5.5
+  },
+  {
+   "size": "11",
+   "length": 150.0,
+   "width": 22.6,
+   "handle_thickness": 5.5
+  },
+  {
+   "size": "12",
+   "length": 162.6,
+   "width": 25.1,
+   "handle_thickness": 6.5
+  },
+  {
+   "size": "12",
+   "length": 158.5,
+   "width": 24.5,
+   "handle_thickness": 6.5
+  },
+  {
+   "size": "13",
+   "length": 166.8,
+   "width": 25.1,
+   "handle_thickness": 6.5
+  },
+  {
+   "size": "13",
+   "length": 174.4,
+   "width": 26.4,
+   "handle_thickness": 6.5
+  },
+  {
+   "size": "14",
+   "length": 181.1,
+   "width": 28.8,
+   "handle_thickness": 6.5
+  },
+  {
+   "size": "14",
+   "length": 185.0,
+   "width": 29.3,
+   "handle_thickness": 6.5
+  }
+ ]
+}

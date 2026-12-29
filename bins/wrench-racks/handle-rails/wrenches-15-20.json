@@ -5,37 +5,44 @@
   {
    "size": "15",
    "length": 194.2,
-   "width": 30.7
+   "width": 30.7,
+   "handle_thickness": 6.5
   },
   {
    "size": "15",
    "length": 194.9,
-   "width": 30.7
+   "width": 30.7,
+   "handle_thickness": 6.5
   },
   {
    "size": "16",
    "length": 198.6,
-   "width": 32.1
+   "width": 32.1,
+   "handle_thickness": 6.5
   },
   {
    "size": "17",
    "length": 214.0,
-   "width": null
+   "width": null,
+   "handle_thickness": 6.5
   },
   {
    "size": "18",
    "length": 229.0,
-   "width": null
+   "width": null,
+   "handle_thickness": 6.5
   },
   {
    "size": "19",
    "length": 233.0,
-   "width": null
+   "width": null,
+   "handle_thickness": 6.5
   },
   {
    "size": "20",
    "length": 246.1,
-   "width": 41.0
+   "width": 41.0,
+   "handle_thickness": 6.5
   }
  ]
 }

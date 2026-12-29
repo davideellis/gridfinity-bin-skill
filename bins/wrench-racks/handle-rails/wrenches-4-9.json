@@ -1,0 +1,48 @@
+{
+ "name": "wrenches-4-9",
+ "max_top_mm": 35,
+ "wrenches": [
+  {
+   "size": "4",
+   "length": 80.0,
+   "width": 10.1,
+   "handle_thickness": 4.0
+  },
+  {
+   "size": "5",
+   "length": 81.2,
+   "width": 11.1,
+   "handle_thickness": 4.0
+  },
+  {
+   "size": "6",
+   "length": 101.5,
+   "width": 14.2,
+   "handle_thickness": 4.0
+  },
+  {
+   "size": "7",
+   "length": 110,
+   "width": null,
+   "handle_thickness": 4.0
+  },
+  {
+   "size": "8",
+   "length": 121.3,
+   "width": 17.5,
+   "handle_thickness": 4.0
+  },
+  {
+   "size": "9",
+   "length": 123.7,
+   "width": 18.0,
+   "handle_thickness": 4.0
+  },
+  {
+   "size": "9",
+   "length": 132.2,
+   "width": 18.6,
+   "handle_thickness": 4.0
+  }
+ ]
+}
