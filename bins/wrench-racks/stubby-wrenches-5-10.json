@@ -1,0 +1,36 @@
+{
+ "name": "stubby-wrenches-5-10",
+ "max_top_mm": 30,
+ "wrenches": [
+  {
+   "size": "5.5",
+   "length": 74.5,
+   "width": 13.2
+  },
+  {
+   "size": "6",
+   "length": 80,
+   "width": 15.3
+  },
+  {
+   "size": "7",
+   "length": 84,
+   "width": 17.3
+  },
+  {
+   "size": "8",
+   "length": 87.5,
+   "width": 17.3
+  },
+  {
+   "size": "9",
+   "length": 88,
+   "width": 19.0
+  },
+  {
+   "size": "10",
+   "length": 95.5,
+   "width": 17.8
+  }
+ ]
+}

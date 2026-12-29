@@ -1,0 +1,26 @@
+{
+ "name": "stubby-wrenches-11-14",
+ "max_top_mm": 30,
+ "wrenches": [
+  {
+   "size": "11",
+   "length": 100,
+   "width": 22.4
+  },
+  {
+   "size": "12",
+   "length": 105,
+   "width": 22.6
+  },
+  {
+   "size": "13",
+   "length": 112.5,
+   "width": 25.5
+  },
+  {
+   "size": "14",
+   "length": 112.5,
+   "width": 28.2
+  }
+ ]
+}

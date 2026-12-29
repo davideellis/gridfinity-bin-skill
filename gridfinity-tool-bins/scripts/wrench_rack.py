@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Gridfinity wrench rack: combination wrenches stand on edge, leaning back at an angle,
+one behind the other, each with its size printed in the second colour at the end of the bin.
+
+Cross-section (across the wrenches, Y runs front to back):
+
+    each wrench leans back at `theta` from horizontal, its lower back corner sitting in a small
+    sawtooth notch on the floor. Each wrench rests on the one behind it and the last one rests on
+    a back wall sloped at the same angle, so the stack is stable and packed as tight as the
+    wrench thicknesses allow: spacing = (thickness + clearance) / sin(theta).
+
+The angle is the steepest (capped at `max_angle`) that keeps the top of the widest wrench under
+`max_top_mm` above the baseplate (the drawer clearance), so a low drawer gives a flatter stack.
+
+Usage: wrench_rack.py rack.json --out DIR
+rack.json:
+  {"name": "wrenches-small", "max_top_mm": 30,
+   "wrenches": [{"size": "10", "length": 142}, {"size": "10", "length": 140.5, "width": 21}, ...]}
+Per wrench: size (label text, also used to estimate width/thickness when not given), length,
+optional width (widest point, the open end) and thickness. Wrenches are placed front to back in
+the order given; put the small ones first so the tops step up toward the back.
+"""
+import argparse
+import json
+import math
+import os
+import re
+import sys
+
+import numpy as np
+from shapely.geometry import Polygon, box
+from shapely import affinity
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import GRID, BIN_GAP, HEIGHT_UNIT, OUTER_R, BASE_H, INLAY_T, rounded_rect, extrude, \
+    text_geom, write_3mf, write_stl, safe_name, ensure_dir, geom_patch
+from manifold3d import Manifold, OpType
+
+DEFAULTS = {
+    "clearance": 1.2,        # added to each wrench's thickness, and at each end of the slots
+    "max_top_mm": 30.0,      # drawer clearance above the top of the baseplate
+    "top_margin": 2.0,       # keep wrench tops this far under the drawer above
+    "max_angle": 65.0,       # steeper than this and wrenches are awkward to lift out
+    "min_angle": 12.0,
+    "min_pitch": 7.5,        # room for a readable size label per wrench
+    "height_units": 3,       # bin body height (wrenches stand up out of it)
+    "wall": 2.5,
+    "end_wall": 1.6,         # walls at the ends of the slots (thinner: long wrenches)
+    "label_strip": 11.0,     # strip at one end for the size numbers
+    "label_height": 4.6,     # cap height of the size numbers
+    "floor": 1.2,
+    "two_color": True,
+    "max_units_x": 5,        # two-colour width on the X2D
+    "max_units_y": 6,
+    "baseplate_top": 4.4,    # bin z of the baseplate's top surface (feet sit in its sockets)
+}
+
+
+def size_num(s):
+    m = re.search(r"\d+(\.\d+)?", str(s))
+    return float(m.group(0)) if m else 10.0
+
+
+def est_width(s):   # open-end width of a metric combination wrench
+    return 2.05 * s + 1.0
+
+
+def est_thick(s):   # box-end thickness
+    return 3.0 + 0.37 * s
+
+
+def prepare(wrenches):
+    out = []
+    for w in wrenches:
+        s = size_num(w["size"])
+        out.append({**w, "W": max(float(w.get("width") or 0), est_width(s)),
+                    "t": float(w.get("thickness") or est_thick(s)), "L": float(w["length"])})
+    return out
+
+
+def plan(wrenches, cfg):
+    """Angle, positions and the inside size of the rack (mm), before rounding to grid units."""
+    ws = prepare(wrenches)
+    c = cfg["clearance"]
+    z_b = BASE_H + cfg["floor"]
+    z_top = cfg["height_units"] * HEIGHT_UNIT
+    z_max = cfg["baseplate_top"] + cfg["max_top_mm"] - cfg["top_margin"]
+
+    def fits(th):
+        r = math.radians(th)
+        return all(z_b + w["W"] * math.sin(r) + w["t"] * math.cos(r) <= z_max for w in ws)
+
+    th = cfg["max_angle"]
+    while th > cfg["min_angle"] and not fits(th):
+        th -= 0.5
+    if not fits(th):
+        raise SystemExit(f"ERROR: even at {cfg['min_angle']} deg the wrenches stand taller than "
+                         f"{cfg['max_top_mm']} mm; split off the widest ones")
+    r = math.radians(th)
+    sn, cs = math.sin(r), math.cos(r)
+    # y of each wrench's lower back corner, measured from the inside front wall
+    ys, y = [], (ws[0]["t"] + c) * sn + 0.5
+    for i, w in enumerate(ws):
+        if i:
+            y += max((w["t"] + c) / sn, cfg["min_pitch"])
+        ys.append(y)
+    run = (z_top - z_b) / math.tan(r)            # back wall: from the floor to the top
+    back = ys[-1] + max(run, ws[-1]["W"] * cs) + 0.5
+    length = max(w["L"] for w in ws) + 2 * c
+    return {"theta": th, "ws": ws, "ys": ys, "depth_y": back, "length_x": length,
+            "z_b": z_b, "z_top": z_top, "z_max": z_max}
+
+
+def units_for(p, cfg):
+    nx = math.ceil((p["length_x"] + cfg["label_strip"] + 2 * cfg["end_wall"] + BIN_GAP) / GRID - 1e-9)
+    ny = math.ceil((p["depth_y"] + 2 * cfg["wall"] + BIN_GAP) / GRID - 1e-9)
+    return nx, ny
+
+
+def build(raw, out):
+    cfg = {**DEFAULTS, **{k: v for k, v in raw.items() if k in DEFAULTS}}
+    p = plan(raw["wrenches"], cfg)
+    nx, ny = units_for(p, cfg)
+    if raw.get("units"):
+        nx, ny = max(nx, raw["units"][0]), max(ny, raw["units"][1])
+    W, H = nx * GRID - BIN_GAP, ny * GRID - BIN_GAP
+    th = math.radians(p["theta"])
+    sn, cs = math.sin(th), math.cos(th)
+    z_b, z_top = p["z_b"], p["z_top"]
+    c = cfg["clearance"]
+
+    # inside of the rack; spare room is shared out front and back so the stack sits centred
+    y_in0, y_in1 = -H / 2 + cfg["wall"], H / 2 - cfg["wall"]
+    spare = (y_in1 - y_in0) - p["depth_y"]
+    y0 = y_in0 + max(0.0, spare) / 2
+    x_in0, x_in1 = -W / 2 + cfg["end_wall"], W / 2 - cfg["end_wall"]
+    x_lab0 = x_in1 - cfg["label_strip"]          # label strip at +x
+    x_s0 = x_in0                                  # slots run from the -x end wall ...
+    x_s1 = x_lab0                                 # ... to the label strip
+    if x_s1 - x_s0 < p["length_x"] - 1e-6:
+        raise SystemExit("ERROR: rack too short for the longest wrench")
+
+    # floor profile in (y, z): front ledge, a notch under each wrench, then the back wall
+    ws, ys = p["ws"], [y0 + v for v in p["ys"]]
+    prof = []
+    t0 = ws[0]["t"] + c
+    ledge = (ys[0] - t0 * sn, z_b + t0 * cs)
+    # the front wall is cut down to the ledge so the small front wrenches are easy to pinch
+    prof.append((-H / 2 - 1, ledge[1]))
+    prof.append(ledge)
+    for i, yb in enumerate(ys):
+        prof.append((yb, z_b))
+        if i + 1 < len(ys):
+            pitch = ys[i + 1] - yb
+            s = pitch * cs                        # tooth apex, where this wrench's back face
+            prof.append((yb + s * cs, z_b + s * sn))  # meets the next one's bottom edge
+    yb = ys[-1]
+    y_wall = yb + (z_top - z_b) / math.tan(th)
+    prof.append((min(y_wall, y_in1), z_b + (min(y_wall, y_in1) - yb) * math.tan(th)))
+    if y_wall > y_in1:                            # wall reaches the back before the top
+        prof.append((y_in1, z_top + 1))
+    else:
+        prof.append((y_wall, z_top + 1))
+    prof.append((-H / 2 - 1, z_top + 1))
+    cav_yz = Polygon(prof).buffer(0)
+
+    # extrude the (y, z) profile along x: draw it in the x-y plane as (y, z), extrude along z
+    # over the slot length, then permute axes (y, z, x) -> (x, y, z)
+    cav = extrude(cav_yz, x_s0, x_s1)
+    cav = cav.transform(np.array([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0]], dtype=float))
+
+    body = __import__("make_bin").bin_body(nx, ny, z_top)
+    # labels: each size where that wrench comes up through the top surface
+    labels = []
+    # each number sits beside the middle of its wrench as seen from above, all with the same
+    # offset so the numbers keep the wrench spacing and never run into each other
+    d = float(np.median([(w["W"] * cs - w["t"] * sn) / 2 for w in ws]))
+    for w, yb in zip(ws, ys):
+        yc = min(max(yb + d, -H / 2 + 3), y_in1 - 3)
+        g = text_geom(str(w["size"]), cfg["label_height"], (x_lab0 + x_in1) / 2, yc,
+                      max_width=cfg["label_strip"] - 1.5)
+        labels.append(g)
+    from shapely.ops import unary_union
+    lab = unary_union(labels)
+    cuts = [cav]
+    accents = []
+    if not lab.is_empty:
+        cuts.append(extrude(lab, z_top - INLAY_T, z_top + 1))
+        if cfg["two_color"]:
+            accents.append(extrude(lab, z_top - INLAY_T, z_top))
+    cut_all = Manifold.batch_boolean(cuts, OpType.Add)
+    acc_all = Manifold.batch_boolean(accents, OpType.Add) if accents else None
+    name = raw.get("name") or "wrench-rack"
+    stem = safe_name(name)
+    ensure_dir(out)
+    mb = __import__("make_bin")
+    rotate = nx > cfg["max_units_x"] and ny <= cfg["max_units_x"] and nx <= cfg["max_units_y"]
+    if nx <= cfg["max_units_x"] or rotate:
+        sizes = [nx]
+    else:
+        # too long for the bed: cut into pieces at grid lines (the slots run straight through)
+        k = math.ceil(nx / cfg["max_units_x"])
+        sizes = [nx // k + (1 if i < nx % k else 0) for i in range(k)]
+    files, c0 = [], 0
+    for i, n in enumerate(sizes):
+        cx = ((c0 + (n - 1) / 2) - (nx - 1) / 2) * GRID
+        c0 += n
+        piece = mb.bin_body(n, ny, z_top).translate((cx, 0, 0)) - cut_all
+        parts = [("bin", piece, 1)]
+        if acc_all is not None:
+            clip = extrude(rounded_rect(n * GRID - BIN_GAP, H, OUTER_R, cx, 0), -1, z_top + 2)
+            acc = acc_all ^ clip
+            if not acc.is_empty():
+                parts.append(("accent", acc, 2))
+        if rotate:
+            parts = [(nm, g.rotate((0, 0, 90)), f) for nm, g, f in parts]
+        sfx = f"_part{i + 1}of{len(sizes)}" if len(sizes) > 1 else ""
+        write_3mf(os.path.join(out, stem + sfx + ".3mf"), parts, stem + sfx)
+        write_stl(os.path.join(out, stem + sfx + "_bin.stl"), parts[0][1])
+        if len(parts) > 1:
+            write_stl(os.path.join(out, stem + sfx + "_accent.stl"), parts[1][1])
+        files.append(stem + sfx + ".3mf")
+    tops = [z_b + w["W"] * sn + w["t"] * cs - cfg["baseplate_top"] for w in ws]
+    summary = {"name": name, "units": [nx, ny], "pieces": [[n, ny] for n in sizes], "files": files,
+               "height_mm": z_top, "angle_deg": p["theta"],
+               "tallest_above_baseplate_mm": round(max(tops), 1),
+               "wrenches": [{"size": w["size"], "pitch_mm": round((ys[i] - ys[i - 1]) if i else 0, 1),
+                             "top_above_baseplate_mm": round(tops[i], 1)} for i, w in enumerate(ws)]}
+    json.dump(summary, open(os.path.join(out, stem + "_summary.json"), "w"), indent=1)
+    preview(os.path.join(out, stem + "_preview.png"), W, H, x_s0, x_s1, ys, ws, th, z_b, z_top,
+            prof, lab, f"{name}  |  {nx}x{ny} units, {z_top:g} mm tall, wrenches lean {p['theta']:g} deg")
+    return summary
+
+
+def preview(path, W, H, x0, x1, ys, ws, th, z_b, z_top, prof, lab, title):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 5.5), gridspec_kw={"width_ratios": [W, H * 0.9]})
+    a1.add_patch(geom_patch(rounded_rect(W, H, OUTER_R), fc="#d9d9d9", ec="#555"))
+    sn, cs = math.sin(th), math.cos(th)
+    for w, yb in zip(ws, ys):
+        # top view: each wrench shows as the strip between its bottom edge and its top edge
+        a1.add_patch(plt.Rectangle((x0, yb - w["t"] * sn), w["L"], w["W"] * cs + w["t"] * sn,
+                                   fc="#b9c2c9", ec="#555", lw=0.5, alpha=0.6))
+    a1.add_patch(geom_patch(lab, fc="#e8692a", ec="none"))
+    a1.set_xlim(-W / 2 - 3, W / 2 + 3); a1.set_ylim(-H / 2 - 3, H / 2 + 3)
+    a1.set_aspect("equal"); a1.axis("off"); a1.set_title("top view (front of rack at the bottom)", fontsize=8)
+    # side section
+    py = [p[0] for p in prof]; pz = [p[1] for p in prof]
+    solid = box(-H / 2, 0, H / 2, z_top).difference(Polygon(prof).buffer(0))
+    a2.add_patch(geom_patch(solid, fc="#d9d9d9", ec="#555", lw=0.6, zorder=2))
+    for w, yb in zip(ws, ys):
+        u = np.array([cs, sn]); m = np.array([-sn, cs]); B = np.array([yb, z_b])
+        q = np.array([B, B + w["W"] * u, B + w["W"] * u + w["t"] * m, B + w["t"] * m])
+        a2.fill(q[:, 0], q[:, 1], color="#8f9aa3", ec="#333", lw=0.5, zorder=3)
+    a2.axhline(z_top, color="#999", lw=0.5)
+    a2.set_aspect("equal"); a2.set_xlim(-H / 2 - 3, H / 2 + 3); a2.set_ylim(-1, 40)
+    a2.set_title("section across the wrenches", fontsize=8)
+    fig.suptitle(title, fontsize=9)
+    fig.tight_layout(); fig.savefig(path, dpi=130); plt.close(fig)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("rack")
+    ap.add_argument("--out", default="out")
+    a = ap.parse_args()
+    raw = json.load(open(a.rack))
+    print(json.dumps(build(raw, a.out), indent=1))
+
+
+if __name__ == "__main__":
+    main()

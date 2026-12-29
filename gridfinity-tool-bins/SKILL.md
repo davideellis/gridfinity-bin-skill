@@ -187,6 +187,29 @@ with no trace: `{"name": "Snap-off knives", "box_mm": [length, width], "depth": 
 rounded rectangle with no clearance added (include your own margin in box_mm), and it gets a
 finger scoop like the other pockets.
 
+## Wrench racks (wrenches on edge, leaning, with size labels)
+
+For combination wrenches, a rack packs far tighter than shadow pockets and is quicker to grab
+from: `scripts/wrench_rack.py rack.json --out DIR`. Each wrench stands on its edge leaning back
+at one angle, resting on the one behind it; the floor has a small sawtooth notch under each
+bottom edge and the back wall slopes at the same angle. Spacing is (thickness + clearance) /
+sin(angle), so steep is tight. The angle is the steepest (65 deg max) that keeps the widest
+wrench under the drawer clearance, so ask for the drawer height (top of baseplate to the
+drawer above) and pass it as `"max_top_mm"`. Size numbers print in the second colour on a strip
+at one end, beside each wrench. The front wall is cut down so the front wrenches are easy to pinch.
+
+```json
+{"name": "wrenches-4-12", "max_top_mm": 30,
+ "wrenches": [{"size": "4", "length": 80}, {"size": "10", "length": 142, "width": 21, "thickness": 7}]}
+```
+List wrenches front to back, small first. Length comes from a trace (`length_mm`); width (open
+end) and thickness are estimated from the size when not given (width 2.05 x size + 1, thickness
+3 + 0.37 x size, generous for Craftsman-style combination wrenches). Thickness matters most:
+the spacing adds up, so ask for caliper readings of the box end on a few sizes when the user can,
+and offer a small rack as a test print first. Group by size so one wide wrench doesn't flatten a
+whole rack; try groupings and keep the one with the fewest squares. Racks longer than the bed
+are cut into pieces at grid lines like split bins. Defaults: clearance 1.2, 3 units tall.
+
 ## Arranging tools by hand
 
 When the user describes a specific arrangement ("knives below the other three"), use
