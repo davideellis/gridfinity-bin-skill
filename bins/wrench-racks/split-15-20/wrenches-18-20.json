@@ -1,0 +1,22 @@
+{
+ "name": "wrenches-18-20",
+ "max_top_mm": 35,
+ "end_grips": true,
+ "wrenches": [
+  {
+   "size": "18",
+   "length": 229.0,
+   "width": null
+  },
+  {
+   "size": "19",
+   "length": 233.0,
+   "width": null
+  },
+  {
+   "size": "20",
+   "length": 246.1,
+   "width": 41.0
+  }
+ ]
+}

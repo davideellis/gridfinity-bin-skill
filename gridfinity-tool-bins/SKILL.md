@@ -206,6 +206,10 @@ wrench at 65 deg tips at about 0.5 g). Flatter racks lean freely; they need well
 and one as far out as still sits under the shortest wrench; the wrenches bridge the squares
 between them. About a third less plastic, same footprint. A group whose longest wrench would
 not balance on the two holders (lengths too spread, or all short) stays one whole rack.
+End holders get a keeper by default (`"keeper": false` to drop it): the front comes back to full
+height with a lip that leans back over the front wrench at 45 deg (parallel on steep racks), so a
+slam can't throw the stack out; wrenches still drop straight in, and the front stays open
+between the holders for grabbing.
 Tell the user to set racks in the drawer with the wrenches running front to back, so drawer
 movement pushes them along their length against the end walls, never over.
 Draft options: `"grip": true` cuts a spring tongue (two slits) into each divider tall enough to flex,

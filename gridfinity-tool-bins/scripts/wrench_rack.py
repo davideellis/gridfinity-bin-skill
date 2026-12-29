@@ -52,7 +52,8 @@ DEFAULTS = {
     "overhang_mm": 0.0,
     "angle": None,           # force one lean angle (deg), e.g. to match every rack in a drawer
     "end_grips": False,      # print only a holder under each end of the wrenches (saves plastic)
-    "end_grip_units": 1,      # let the longest wrenches stick out of the open -x end this far
+    "end_grip_units": 1,
+    "keeper": True,          # on end holders: a front wall with a lip that leans over the front wrench      # let the longest wrenches stick out of the open -x end this far
     "height_units": 3,       # bin body height (wrenches stand up out of it)
     "wall": 2.5,
     "end_wall": 1.6,         # walls at the ends of the slots (thinner: long wrenches)
@@ -336,6 +337,19 @@ def build(raw, out):
     for i, (c0, n) in enumerate(spans):
         cx = ((c0 + (n - 1) / 2) - (nx - 1) / 2) * GRID
         piece = mb.bin_body(n, ny, z_top).translate((cx, 0, 0)) - cut_all
+        if cfg["end_grips"] and len(spans) > 1 and cfg["keeper"]:
+            # the front of each holder comes back up to full height with a lip that leans back over
+            # the front wrench at 45 deg (or parallel to it on steep racks): a slam can't throw the
+            # stack forward out of the slots. The lip never reaches into a wrench's slot, so wrenches
+            # still drop straight in; between the holders the front stays open for grabbing.
+            slope = min(1.0, 1.0 / math.tan(th))
+            yk, z1 = ledge
+            kp = Polygon([(-H / 2 - 1, z1 - 0.5), (yk, z1 - 0.5), (yk, z1),
+                          (yk + (z_top - z1) * slope, z_top), (-H / 2 - 1, z_top)])
+            keep = extrude(kp, cx - n * GRID / 2, cx + n * GRID / 2).transform(
+                np.array([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0]], dtype=float))
+            keep = keep ^ extrude(rounded_rect(n * GRID - BIN_GAP, H, OUTER_R, cx, 0), 0, z_top)
+            piece = piece + keep
         if grip_add is not None:
             box3 = extrude(rounded_rect(n * GRID - BIN_GAP, H, OUTER_R, cx, 0), 0, z_top + 2)
             piece = (piece + (grip_add ^ box3)) - grip_cut
