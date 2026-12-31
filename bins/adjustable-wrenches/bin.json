@@ -3,8 +3,32 @@
  "label": "Adjustable",
  "layout": "manual",
  "units": [
-  5,
-  3
+  2,
+  6
+ ],
+ "clearance": 0.7,
+ "wall": 1.6,
+ "min_gap": 1.15,
+ "balance": false,
+ "edits": [
+  {
+   "op": "finger_hole",
+   "tool": "200 mm",
+   "at": [
+    -4,
+    -50
+   ],
+   "r": 9
+  },
+  {
+   "op": "finger_hole",
+   "tool": "200 mm",
+   "at": [
+    11,
+    28
+   ],
+   "r": 9
+  }
  ],
  "tools": [
   {
@@ -15,10 +39,12 @@
    "thickness": 12.5,
    "shape": "flat",
    "edge_height": 6.25,
+   "notch": false,
    "place": {
-    "rot": -4.33,
-    "dx": 9.26,
-    "dy": 43.03
+    "rot": 280.12,
+    "dx": -16.76,
+    "dy": -56.53,
+    "mirror": false
    }
   },
   {
@@ -29,10 +55,12 @@
    "thickness": 12.5,
    "shape": "flat",
    "edge_height": 6.25,
+   "notch": false,
    "place": {
-    "rot": -17.81,
-    "dx": -16.88,
-    "dy": -23.7
+    "rot": 97.48,
+    "dx": 20.55,
+    "dy": 54.94,
+    "mirror": false
    }
   },
   {
@@ -43,10 +71,12 @@
    "thickness": 15,
    "shape": "flat",
    "edge_height": 7.5,
+   "notch": false,
    "place": {
-    "rot": -11.67,
-    "dx": 10.76,
-    "dy": 6.25
+    "rot": 103.63,
+    "dx": 1.62,
+    "dy": -2.65,
+    "mirror": true
    }
   }
  ]

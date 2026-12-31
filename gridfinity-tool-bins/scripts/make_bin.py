@@ -36,7 +36,7 @@ from manifold3d import Manifold
 
 DEFAULTS = {"clearance": 1.0, "two_color": True, "label_text": True, "finger_notch": True,
             "wall": 2.5, "spacing": 3.0, "notch_radius": 10.0, "floor_min": 1.2,
-            "label_strip": 12.0, "smooth": 4.0, "split": False, "diagonal": False, "bed_margin": 2.0, "layout": "rows", "notch_position": None, "label_place": "auto", "edits": [], "only_pieces": None, "balance": True, "label_height": 6.0, "units": None, "height_units": None,
+            "label_strip": 12.0, "smooth": 4.0, "split": False, "diagonal": False, "bed_margin": 2.0, "min_gap": 2.0, "layout": "rows", "notch_position": None, "label_place": "auto", "edits": [], "only_pieces": None, "balance": True, "label_height": 6.0, "units": None, "height_units": None,
             "height_mm": None, "max_units": None}
 BED_SINGLE, BED_DUAL = (256.0, 256.0), (235.5, 256.0)  # Bambu X2D; dual-nozzle width is narrower
 
@@ -641,7 +641,7 @@ def main():
         for i in range(len(placed)):
             for j in range(i + 1, len(placed)):
                 d = placed[i]["foot"].distance(placed[j]["foot"])
-                if d < 2.0:
+                if d < cfg["min_gap"]:
                     sys.exit(f"ERROR: {placed[i]['name']} and {placed[j]['name']} are only {d:.1f} mm apart.")
     elif cfg["layout"] == "nest":
         nx, ny, W, H, placed, label_rot = plan_nested(tools, cfg)
