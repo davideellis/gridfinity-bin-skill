@@ -32,7 +32,8 @@ Per wrench: size (label; also used to estimate width and thickness), length, opt
 Offset (bent) wrenches, whose heads kick out to the front at one end and to the back at the other,
 also take: profile (side-view outline as [x, m] points: x along the wrench from its left end, m
 from the handle's back face towards the front), straight ([x0, x1] of the straight handle),
-end_widths ([left, right] head widths) and shift (x offset of the left end). Neighbours are then
+end_widths ([left, right] head widths) or overhangs ([[below, above], [below, above]]: how far each
+head sticks out past the handle edges, for lopsided heads such as adjustable wrenches) and shift (x offset of the left end). Neighbours are then
 spaced by their real side profiles and the holders stay entirely under the straight handles.
 """
 import argparse
@@ -95,13 +96,14 @@ def prepare(wrenches, cfg):
         out.append({**w, "W": W, "t": t, "L": float(w["length"]), "Wh": Wh, "th": th,
                     "g": (W - Wh) / 2, "e": (t - th) / 2, "x0": float(w.get("shift") or 0)})
         q = out[-1]
-        q["heads"] = [(q["g"], -q["e"], th + q["e"])]      # (overhang past the handle edge, back, front)
+        q["heads"] = [(q["g"], q["g"], -q["e"], th + q["e"])]   # (overhang below, above, back, front)
         if w.get("profile"):
             pf, (s0, s1) = Polygon(w["profile"]).buffer(0), w["straight"]
             q["heads"] = []
-            for x0, x1, we in ((-5, s0, w["end_widths"][0]), (s1, q["L"] + 5, w["end_widths"][1])):
+            ov = w.get("overhangs") or [[(we - Wh) / 2] * 2 for we in w["end_widths"]]
+            for x0, x1, (lo, hi) in ((-5, s0, ov[0]), (s1, q["L"] + 5, ov[1])):
                 b = pf.intersection(box(x0, -200, x1, 200)).bounds
-                q["heads"].append(((we - Wh) / 2, b[1], b[3]))
+                q["heads"].append((lo, hi, b[1], b[3]))
             q["prof"] = {}
             for x in range(0, int(q["L"]) + 1):            # back and front face at each mm
                 b = pf.intersection(box(x, -200, x + 1, 200)).bounds
@@ -120,9 +122,9 @@ def layout(ws, th_deg, cfg):
     z_max = bp + cfg["max_top_mm"] - cfg["top_margin"]
     # slot floor: heads (wider and thicker than the handle, same centre line) hang below the
     # handle, so the handles are raised until every head clears the baseplate
-    z_b = max([BASE_H + cfg["floor"]] + [bp + cfg["head_clear"] + g * sn - m0 * cs for w in ws for g, m0, _ in w["heads"]])
+    z_b = max([BASE_H + cfg["floor"]] + [bp + cfg["head_clear"] + g * sn - m0 * cs for w in ws for g, _, m0, _ in w["heads"]])
     for w in ws:
-        if any(z_b + (w["Wh"] + g) * sn + m1 * cs > z_max for g, _, m1 in w["heads"]):
+        if any(z_b + (w["Wh"] + g) * sn + m1 * cs > z_max for _, g, _, m1 in w["heads"]):
             return None
     hh = max(w["Wh"] * sn + (w["th"] + c) * cs for w in ws)
     z_h = z_b + max(cfg["min_slot_depth"], min(cfg["slot_capture"] * hh, z_max - 3 - z_b))
@@ -135,8 +137,8 @@ def layout(ws, th_deg, cfg):
         if z_b + w["Wh"] * sn > z_h:                # handle pokes up out of the slot
             vis = max(vis, yb + w["Wh"] * cs)
         return {"B": B, "F": F, "yf": yf, "yk": yk, "vis": vis,
-                "hy0": min(yb - g * cs - m1 * sn for g, _, m1 in w["heads"]),   # head footprint in y
-                "hy1": max(yb + (w["Wh"] + g) * cs - m0 * sn for g, m0, _ in w["heads"])}
+                "hy0": min(yb - g * cs - m1 * sn for g, _, _, m1 in w["heads"]),   # head footprint in y
+                "hy1": max(yb + (w["Wh"] + g) * cs - m0 * sn for _, g, m0, _ in w["heads"])}
 
     lab = cfg["label_height"] + 0.8
     gap = cfg["label_gap"]
@@ -386,7 +388,7 @@ def build(raw, out):
                 if y1_ > y0 and y0_ < y0 + GRID - BIN_GAP:
                     covered.add((k, r))
     free = nx * ny - len(covered)
-    tops = [z_b + (w["Wh"] + g) * sn + m1 * cs - cfg["baseplate_top"] for w in ws for g, _, m1 in w["heads"]]
+    tops = [z_b + (w["Wh"] + g) * sn + m1 * cs - cfg["baseplate_top"] for w in ws for _, g, _, m1 in w["heads"]]
     summary = {"name": name, "area_units": [nx, ny], "angle_deg": P["theta"],
                "holder_height_mm": round(z_h, 1), "slot_floor_mm": round(z_b, 1),
                "pieces": [{"file": f, "col": k, "row": rr, "rows": nr, "cols": span[ip], "kind": kind}
@@ -442,8 +444,8 @@ def preview(path, S, ws, G, pieces, nx, ny, Wg, Hg, x_al, P, lab, cav_yz, kn):
     for w, g in zip(ws, G):
         B = g["B"]
         hand = Polygon([tuple(B), tuple(B + w["Wh"] * u), tuple(B + w["Wh"] * u + w["th"] * m), tuple(B + w["th"] * m)])
-        for gh, m0, m1 in w["heads"]:
-            H0, wd = B - gh * u + m0 * m, w["Wh"] + 2 * gh
+        for gh, gt, m0, m1 in w["heads"]:
+            H0, wd = B - gh * u + m0 * m, w["Wh"] + gh + gt
             head = Polygon([tuple(H0), tuple(H0 + wd * u), tuple(H0 + wd * u + (m1 - m0) * m), tuple(H0 + (m1 - m0) * m)])
             a2.add_patch(geom_patch(head, fc="none", ec="#889", ls="--", lw=0.7))
         a2.add_patch(geom_patch(hand, fc="#9fb0c0", ec="#334"))
