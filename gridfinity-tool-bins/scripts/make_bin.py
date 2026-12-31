@@ -36,7 +36,7 @@ from manifold3d import Manifold
 
 DEFAULTS = {"clearance": 1.0, "two_color": True, "label_text": True, "finger_notch": True,
             "wall": 2.5, "spacing": 3.0, "notch_radius": 10.0, "floor_min": 1.2,
-            "label_strip": 12.0, "smooth": 4.0, "split": False, "layout": "rows", "notch_position": None, "label_place": "auto", "edits": [], "only_pieces": None, "balance": True, "label_height": 6.0, "units": None, "height_units": None,
+            "label_strip": 12.0, "smooth": 4.0, "split": False, "diagonal": False, "bed_margin": 2.0, "layout": "rows", "notch_position": None, "label_place": "auto", "edits": [], "only_pieces": None, "balance": True, "label_height": 6.0, "units": None, "height_units": None,
             "height_mm": None, "max_units": None}
 BED_SINGLE, BED_DUAL = (256.0, 256.0), (235.5, 256.0)  # Bambu X2D; dual-nozzle width is narrower
 
@@ -649,13 +649,38 @@ def main():
     # ---- pieces: one bin, or a long bin cut at grid lines into printable pieces
     bed = BED_DUAL if cfg["two_color"] else BED_SINGLE
     cap = int((bed[0] + BIN_GAP) // GRID)
-    k = math.ceil(nx / cap) if cfg["split"] else 1
+    k = math.ceil(nx / cap) if cfg["split"] and not cfg["diagonal"] else 1
     sizes = [nx // k + (1 if i < nx % k else 0) for i in range(k)]
     pieces, c0 = [], 0
     for n in sizes:
         cx = ((c0 + (n - 1) / 2) - (nx - 1) / 2) * GRID
         pieces.append({"n": n, "cx": cx, "outline": rounded_rect(n * GRID - BIN_GAP, H, OUTER_R, cx, 0)})
         c0 += n
+
+    trim = None
+    if cfg["diagonal"]:
+        # print a long bin in one piece, turned 45 deg on the bed: trim the four outer corners
+        # just enough that the turned bin fits the (dual-nozzle) print area with a small margin
+        lim = min(bed) - 2 * cfg["bed_margin"]
+        for leg in np.arange(0, 41, 0.5):
+            trim = box(-W / 2, -H / 2, W / 2, H / 2)
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    x, y = sx * W / 2, sy * H / 2
+                    trim = trim.difference(Polygon([(x + sx, y + sy), (x - sx * (leg + 1), y + sy),
+                                                    (x + sx, y - sy * (leg + 1))]))
+            trim = trim.intersection(pieces[0]["outline"])
+            tb = affinity.rotate(trim, 45, origin=(0, 0)).bounds
+            if max(tb[2] - tb[0], tb[3] - tb[1]) <= lim:
+                break
+        else:
+            sys.exit("ERROR: too long to print diagonally, even with trimmed corners; use split.")
+        gap = min(trim.exterior.distance(t["foot"]) for t in placed)
+        if gap < cfg["wall"] - 0.3 or not all(trim.contains(t["foot"]) for t in placed):
+            sys.exit(f"ERROR: trimming the corners {leg:g} mm for a diagonal print leaves a {gap:.1f} mm wall; use split.")
+        pieces[0]["outline"] = trim
+        notes.append(f"Turned 45 deg on the bed, corners trimmed {leg:g} mm: needs {max(tb[2] - tb[0], tb[3] - tb[1]):.1f} mm "
+                     f"square; thinnest wall {gap:.1f} mm.")
 
     label_geom = None
     if cfg["label_on"]:
@@ -699,6 +724,8 @@ def main():
         if cfg["only_pieces"] and (i + 1) not in cfg["only_pieces"]:
             continue
         body = bin_body(p["n"], ny, top).translate((p["cx"], 0, 0)) - cut_all
+        if trim is not None:
+            body = body ^ extrude(trim, -1, top + 1)
         parts = [("bin", body)]
         if acc_all is not None:
             acc = acc_all ^ extrude(p["outline"], -1, top + 1)
@@ -708,6 +735,8 @@ def main():
         out3mf = os.path.join(a.out, name + ".3mf")
         # each piece is centred on the origin in its own file
         parts = [(pn, m.translate((-p["cx"], 0, 0))) for pn, m in parts]
+        if trim is not None:
+            parts = [(pn, m.rotate((0, 0, 45))) for pn, m in parts]   # already turned for the bed
         write_3mf(out3mf, parts, name)
         write_stl(os.path.join(a.out, name + "_bin.stl"), parts[0][1])
         if len(parts) > 1:
@@ -741,7 +770,9 @@ def main():
         pW, pH = H, W
         title = title.replace(f"{nx}x{ny} units", f"{ny}x{nx} units").replace(
             " + ".join(f"{p['n']}x{ny}" for p in pieces), " + ".join(f"{ny}x{p['n']}" for p in pieces))
-    preview(os.path.join(a.out, stem + "_preview.png"), pW, pH, pv_placed, pv_label, cfg, title, pv_pieces)
+    preview(os.path.join(a.out, stem + "_preview.png"), pW, pH, pv_placed, pv_label, cfg, title,
+            pv_pieces or ([{"outline": trim if (pW, pH) == (W, H) else affinity.rotate(trim, -90, origin=(0, 0))}]
+                          if trim is not None else None))
     summary = {"file": out3mf, "pieces": files, "units": [nx, ny], "outer_mm": [round(W, 1), round(H, 1)],
                "height_mm": top, "height_units": round(top / HEIGHT_UNIT, 2),
                "two_color": cfg["two_color"], "parts": [p[0] for p in parts],

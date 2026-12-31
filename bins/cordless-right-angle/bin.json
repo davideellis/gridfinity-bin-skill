@@ -3,6 +3,7 @@
  "label": "Right-angle ratchet",
  "layout": "nest",
  "split": true,
+ "diagonal": true,
  "tools": [
   {
    "trace": "traces/angle.json",
