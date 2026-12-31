@@ -665,21 +665,21 @@ def main():
     cuts, accents = [], []
     for t in placed:
         cut = unary_union([t["pocket"]] + ([t["notch"]] if t["notch"] is not None else []))
-        levels, deep = [], cut
-        for win, d in t.get("steps", []):
-            # the cut runs 0.5 mm on into the deeper part (already empty), so no seam is left
-            levels.append((t["pocket"].intersection(win),
-                           unary_union([t["pocket"].intersection(win),
-                                        t["pocket"].buffer(-1.0).intersection(win.buffer(0.5))]), d))
-            deep = deep.difference(win)
-        if levels:      # clean vertices, so shared walls line up exactly
-            deep = deep.buffer(0)
-        for area, wide, d in [(deep, deep, t["depth"])] + levels:
+        # shallowest level first: it is cut over the whole pocket, then each deeper level over what
+        # is left, inset 0.02 mm so no two cuts share a wall (shared walls leave hairline mesh flaws)
+        rest = cut
+        steps = sorted(((w, d) for w, d in t.get("steps", [])), key=lambda q: q[1])
+        for win, d in steps + [(None, t["depth"])]:
             z = top - d
-            cuts.append(extrude(wide, z, top + 1))
+            cuts.append(extrude(rest, z, top + 1))
             if cfg["two_color"]:
-                cuts.append(extrude(wide, z - INLAY_T, z + 0.01))
-                accents.append(extrude(area, z - INLAY_T, z))
+                cuts.append(extrude(rest, z - INLAY_T, z + 0.01))
+                floor = rest if win is None else rest.intersection(win)
+                accents.append(extrude(floor, z - INLAY_T, z))
+            if win is not None:
+                rest = rest.difference(win).buffer(-0.02, join_style=2)
+                if rest.geom_type == "MultiPolygon":
+                    rest = max(rest.geoms, key=lambda g: g.area)
 
     # ---- pieces: one bin, or a long bin cut at grid lines into printable pieces
     bed = BED_DUAL if cfg["two_color"] else BED_SINGLE

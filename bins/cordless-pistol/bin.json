@@ -16,7 +16,18 @@
      "length": 16,
      "depth": 12
     }
-   ]
+   ],
+   "place": {
+    "rot": -9.5,
+    "dx": 14.87,
+    "dy": -9.39
+   }
   }
- ]
+ ],
+ "layout": "manual",
+ "units": [
+  4,
+  3
+ ],
+ "balance": false
 }
