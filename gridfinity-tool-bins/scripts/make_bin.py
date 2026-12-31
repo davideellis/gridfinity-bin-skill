@@ -80,6 +80,8 @@ def load_tool(t, cfg, base_dir, notes):
     removed = (tool["area_mm2"] - outline.area) / max(tool["area_mm2"], 1) * 100
     pocket = outline.buffer(cfg["clearance"], quad_segs=16).simplify(0.03)
     pocket = Polygon(pocket.exterior.coords)  # no islands inside a pocket
+    if t.get("flip"):   # stored other side up from how it was photographed
+        pocket = affinity.scale(pocket, -1, 1, origin=(0, 0))
     # orient: long axis along x, then any manual extra rotation
     mrr = pocket.minimum_rotated_rectangle
     xy = np.asarray(mrr.exterior.coords)[:4]

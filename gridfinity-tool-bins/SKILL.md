@@ -118,7 +118,8 @@ in exactly one plane; `extension_pose` in trace.json reports how the extension s
    Optional keys: `"clearance"` (default 1.0), `"two_color"` (true), `"label_text"` (true; or
    `"label": ""` for no text), `"finger_notch"` (true; or per tool `"notch": false`),
    `"units": [x, y]` to force a footprint, `"height_units"` or `"height_mm"` to force a height,
-   `"rotate"` per tool (degrees, added after auto-orientation), `"max_units"`,
+   `"rotate"` per tool (degrees, added after auto-orientation), `"flip": true` per tool (mirror the pocket, to store the tool
+   other side up from the photo, e.g. logo showing), `"max_units"`,
    `"split": true` for tools longer than one printable bin (about 245 mm): the bin is laid out as
    one long bin, then cut at grid lines into pieces that each fit the bed (`<name>_partNofM.3mf`).
    The pieces sit side by side on the baseplate and the pockets run straight across the joint.

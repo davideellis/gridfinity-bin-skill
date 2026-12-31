@@ -1,0 +1,17 @@
+{
+ "name": "cordless-right-angle",
+ "label": "Right-angle ratchet",
+ "layout": "nest",
+ "split": true,
+ "tools": [
+  {
+   "trace": "traces/angle.json",
+   "id": 0, "flip": true,
+   "name": "Right-angle ratchet",
+   "depth": 20,
+   "thickness": 46,
+   "shape": "round",
+   "notch_position": "end"
+  }
+ ]
+}

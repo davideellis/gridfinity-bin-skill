@@ -1,0 +1,14 @@
+{
+ "name": "cordless-pistol",
+ "label": "Pistol driver",
+ "tools": [
+  {
+   "trace": "traces/pistol.json",
+   "id": 0,
+   "name": "Pistol driver",
+   "depth": 20,
+   "thickness": 46,
+   "shape": "round"
+  }
+ ]
+}
