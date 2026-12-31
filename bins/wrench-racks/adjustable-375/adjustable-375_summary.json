@@ -1,0 +1,20 @@
+{
+ "name": "adjustable-375",
+ "files": [
+  "adjustable-375_head-cradle.3mf",
+  "adjustable-375_end-cradle.3mf"
+ ],
+ "holder_height_mm": 19.7,
+ "slot_floor_mm": 10.7,
+ "plastic_cm3": 111.3,
+ "area_units": [
+  10,
+  3
+ ],
+ "squares_used": 23,
+ "rows_below": 0,
+ "empty_columns_between": 5,
+ "columns_left_of_head_cradle": 3,
+ "tool_length_mm": 384.2,
+ "tallest_above_baseplate_mm": 22.3
+}

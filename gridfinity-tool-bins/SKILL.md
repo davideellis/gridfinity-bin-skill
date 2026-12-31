@@ -255,6 +255,9 @@ Offset (bent) wrenches: ask for a second photo of them standing on edge, trace t
 Neighbours nest by their real profiles, and adjacent holders merge into one 2-wide piece.
 Wrenches with very wide heads (adjustables, over ~40 mm) don't gain from the rail in a 35 mm drawer:
 lay them flat in a normal pocket bin, and fill the jaw gap in the outline so any jaw setting fits.
+One very big tool lying flat (a 375 mm adjustable, a pry bar): `scripts/tool_cradle.py cradle.json --out DIR`
+makes two small blocks cut to the traced outline, one at the head flare and one closed around the
+handle end, instead of a full-length tray (needs handle and head thickness, e.g. from an edge photo).
 User's measured handle thickness: full-length 12-20 = 6.5, 10-11 = 5.5, 4-9 = 4; stubbies 10-14 = 5,
 8-9 = 4, 7 and smaller = 3.5.
 
