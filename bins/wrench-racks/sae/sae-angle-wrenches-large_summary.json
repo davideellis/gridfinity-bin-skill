@@ -1,0 +1,74 @@
+{
+ "name": "sae-angle-wrenches-large",
+ "area_units": [
+  6,
+  3
+ ],
+ "angle_deg": 21.0,
+ "holder_height_mm": 23.1,
+ "slot_floor_mm": 15.2,
+ "pieces": [
+  {
+   "file": "sae-angle-wrenches-large_label-holder.3mf",
+   "col": 2,
+   "row": 0,
+   "rows": 3,
+   "cols": 1,
+   "kind": "label"
+  }
+ ],
+ "plastic_cm3": 105.1,
+ "free_squares": 0,
+ "balance_margin_mm": 7.0,
+ "tallest_above_baseplate_mm": 33.0,
+ "notes": [],
+ "placement": [
+  {
+   "size": "11/16",
+   "L": 193.5,
+   "W": 34.8,
+   "t": 7.07,
+   "Wh": 12.8,
+   "th": 6.0,
+   "x_box_end": -104.75,
+   "yb": -41.86501868896856,
+   "z_b": 15.165364633878479
+  },
+  {
+   "size": "3/4",
+   "L": 207.0,
+   "W": 37.6,
+   "t": 4.109999999999999,
+   "Wh": 14.0,
+   "th": 6.5,
+   "x_box_end": -110.75,
+   "yb": -10.695936704453565,
+   "z_b": 15.165364633878479
+  },
+  {
+   "size": "7/8",
+   "L": 234.0,
+   "W": 44.3,
+   "t": 5.59,
+   "Wh": 15.4,
+   "th": 7.0,
+   "x_box_end": -124.75,
+   "yb": 23.458903357360548,
+   "z_b": 15.165364633878479
+  }
+ ],
+ "wrenches": [
+  {
+   "size": "11/16",
+   "pitch_mm": 0
+  },
+  {
+   "size": "3/4",
+   "pitch_mm": 31.2
+  },
+  {
+   "size": "7/8",
+   "pitch_mm": 34.2
+  }
+ ]
+}

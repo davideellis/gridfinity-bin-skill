@@ -1,0 +1,52 @@
+{
+ "name": "sae-1-inch-wrench",
+ "area_units": [
+  9,
+  2
+ ],
+ "angle_deg": 18.0,
+ "holder_height_mm": 19.8,
+ "slot_floor_mm": 11.1,
+ "pieces": [
+  {
+   "file": "sae-1-inch-wrench_label-holder.3mf",
+   "col": 2,
+   "row": 0,
+   "rows": 2,
+   "cols": 1,
+   "kind": "label"
+  },
+  {
+   "file": "sae-1-inch-wrench_far-holder-1.3mf",
+   "col": 6,
+   "row": 0,
+   "rows": 2,
+   "cols": 1,
+   "kind": "far"
+  }
+ ],
+ "plastic_cm3": 122.3,
+ "free_squares": 7,
+ "balance_margin_mm": null,
+ "tallest_above_baseplate_mm": 32.8,
+ "notes": [],
+ "placement": [
+  {
+   "size": "1 in",
+   "L": 355.1,
+   "W": 50.8,
+   "t": 3.37,
+   "Wh": 23.2,
+   "th": 6.5,
+   "x_box_end": -187.75,
+   "yb": -10.931454047785593,
+   "z_b": 11.135985085841886
+  }
+ ],
+ "wrenches": [
+  {
+   "size": "1 in",
+   "pitch_mm": 0
+  }
+ ]
+}
