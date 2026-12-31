@@ -119,7 +119,10 @@ in exactly one plane; `extension_pose` in trace.json reports how the extension s
    `"label": ""` for no text), `"finger_notch"` (true; or per tool `"notch": false`),
    `"units": [x, y]` to force a footprint, `"height_units"` or `"height_mm"` to force a height,
    `"rotate"` per tool (degrees, added after auto-orientation), `"diagonal": true` with `"split": true` (one-piece print for a
-   7-unit-long bin: turned 45° on the bed, outer corners trimmed to fit), `"flip": true` per tool (mirror the pocket, to store the tool
+   7-unit-long bin: turned 45° on the bed, outer corners trimmed to fit), `"true_length_mm"` per tool (measured length: scales the
+   outline, best fix for thick tools), `"edge_height"` per tool (about half the thickness, same idea without a length),
+   `"steps": [{"side": "-x", "length": 60, "depth": 14}]` per tool (raised floor under a thinner end that is centred
+   in the body: depth = pocket depth - (body - end thickness)/2, plus ~0.5), `"flip": true` per tool (mirror the pocket, to store the tool
    other side up from the photo, e.g. logo showing), `"max_units"`,
    `"split": true` for tools longer than one printable bin (about 245 mm): the bin is laid out as
    one long bin, then cut at grid lines into pieces that each fit the bed (`<name>_partNofM.3mf`).

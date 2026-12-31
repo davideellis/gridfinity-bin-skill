@@ -6,12 +6,21 @@
  "tools": [
   {
    "trace": "traces/angle.json",
-   "id": 0, "flip": true,
+   "id": 0,
+   "flip": true,
    "name": "Right-angle ratchet",
    "depth": 20,
-   "thickness": 46,
+   "thickness": 35,
    "shape": "round",
-   "notch_position": "end"
+   "notch_position": "end",
+   "true_length_mm": 258,
+   "steps": [
+    {
+     "side": "-x",
+     "length": 60,
+     "depth": 14
+    }
+   ]
   }
  ]
 }

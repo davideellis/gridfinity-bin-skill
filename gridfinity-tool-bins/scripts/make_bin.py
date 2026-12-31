@@ -70,10 +70,19 @@ def load_tool(t, cfg, base_dir, notes):
         # round parts: the silhouette edge sits at the local radius (a thin shaft barely
         # needs correcting, a fat handle a lot), never above half the stated thickness
         heights = np.minimum(local_radius(pts), thick / 2)
-    if tr["camera"].get("f35_source") == "assumed":
+    scale = None
+    if t.get("true_length_mm"):
+        # measured with calipers: scale the whole outline to match
+        scale = float(t["true_length_mm"]) / float(tool["length_mm"])
+        notes.append(f"{t.get('name', 'tool')}: scaled {scale:.3f} to the measured length.")
+    elif t.get("edge_height"):
+        # every silhouette edge at one known height (a tool symmetric about its mid-plane): the
+        # photo enlarges it evenly, so a plain scale-down undoes it
+        scale = 1 - float(t["edge_height"]) / float(tr["camera"]["height_mm"])
+    if scale is None and tr["camera"].get("f35_source") == "assumed":
         heights = heights * 0.5  # camera height is uncertain: under-correct (looser) rather than risk too tight
         notes.append(f"{t.get('name', 'tool')}: lens unknown, parallax correction halved (fit may be a bit loose).")
-    outline = correct_parallax_variable(pts, tr["camera"], heights)
+    outline = Polygon(pts * scale) if scale else correct_parallax_variable(pts, tr["camera"], heights)
     sm = float(t.get("smooth", cfg["smooth"]))
     if sm > 0:  # after the parallax step, which can leave small kinks of its own
         outline = smooth_outline(np.asarray(outline.exterior.coords)[:-1], sigma=sm)
@@ -188,7 +197,14 @@ def load_tool(t, cfg, base_dir, notes):
                 far = pts[pts[:, 0].argmax()]
                 notch = Point(far[0] - r * 0.3, far[1]).buffer(r, quad_segs=24)
     foot = unary_union([pocket] + ([notch] if notch is not None else []))
-    return {"name": t.get("name", f"tool {tool['id']}"), "depth": depth, "pocket": pocket,
+    # raised floors under thinner ends: {"side": "-x", "length": mm, "depth": mm}, in the tool's own frame
+    steps, b = [], pocket.bounds
+    for st in t.get("steps", []):
+        n = float(st["length"])
+        win = {"-x": box(b[0] - 1, b[1] - 1, b[0] + n, b[3] + 1), "+x": box(b[2] - n, b[1] - 1, b[2] + 1, b[3] + 1),
+               "-y": box(b[0] - 1, b[1] - 1, b[2] + 1, b[1] + n), "+y": box(b[0] - 1, b[3] - n, b[2] + 1, b[3] + 1)}[st["side"]]
+        steps.append((win, float(st["depth"])))
+    return {"name": t.get("name", f"tool {tool['id']}"), "depth": depth, "pocket": pocket, "steps": steps,
             "notch": notch, "foot": foot, "parallax_trim_pct": round(removed, 1),
             "size": [round(tool["length_mm"], 1), round(tool["width_mm"], 1)]}
 
@@ -284,7 +300,8 @@ def plan_layout(tools, cfg):
         b = items[i].bounds
         dx, dy = x0 + place[i][0] - b[0], y0 + place[i][1] - b[1]
         mv = lambda g: None if g is None else affinity.translate(affinity.rotate(g, rot, origin=(0, 0)), dx, dy)
-        placed.append({**t, "pocket": mv(t["pocket"]), "notch": mv(t["notch"]), "foot": mv(t["foot"])})
+        placed.append({**t, "pocket": mv(t["pocket"]), "notch": mv(t["notch"]), "foot": mv(t["foot"]),
+                       "steps": [(mv(g), d) for g, d in t.get("steps", [])]})
     return nx, ny, W, H, placed
 
 
@@ -362,7 +379,8 @@ def plan_nested(tools, cfg):
                 return None
             g = affinity.translate(affinity.rotate(g, rot, origin=(0, 0)), dx, dy + y0)
             return g if along_x else affinity.rotate(g, 90, origin=(0, 0))
-        placed.append({**t, "pocket": mv(t["pocket"]), "notch": mv(t["notch"]), "foot": mv(t["foot"])})
+        placed.append({**t, "pocket": mv(t["pocket"]), "notch": mv(t["notch"]), "foot": mv(t["foot"]),
+                       "steps": [(mv(g), d) for g, d in t.get("steps", [])]})
     if along_x:
         return n_len, n_across, W, H, placed, 0
     return n_across, n_len, H, W, placed, 90
@@ -461,6 +479,11 @@ def preview(path, W, H, placed, label_geom, cfg, title, pieces=None):
     acc = "#e8692a" if cfg["two_color"] else "#9a9a9a"
     for t in placed:
         ax.add_patch(geom_patch(t["foot"], fc=acc, ec="#333", lw=0.6))
+        for win, d in t.get("steps", []):
+            g = t["pocket"].intersection(win)
+            ax.add_patch(geom_patch(g, fc="#f2a37a", ec="#333", lw=0.6))
+            c = g.representative_point()
+            ax.text(c.x, c.y, f"{d:g} mm", ha="center", va="center", fontsize=6)
         b = t["pocket"].bounds
         ax.text((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, f"{t['name']}\n{t['depth']:g} mm deep",
                 ha="center", va="center", fontsize=7, color="white" if cfg["two_color"] else "black")
@@ -569,7 +592,8 @@ def balance_layout(placed, W, H, cfg, label_rot):
         dx, dy, r = v[3 * i: 3 * i + 3]
         mv = lambda g, i=i, dx=dx, dy=dy, r=r: None if g is None else affinity.translate(
             affinity.rotate(g, r, origin=cens[i]), dx, dy)
-        out.append({**t, "pocket": mv(t["pocket"]), "notch": mv(t["notch"]), "foot": mv(t["foot"])})
+        out.append({**t, "pocket": mv(t["pocket"]), "notch": mv(t["notch"]), "foot": mv(t["foot"]),
+                       "steps": [(mv(g), d) for g, d in t.get("steps", [])]})
     return out
 
 
@@ -606,7 +630,8 @@ def main():
             mv = lambda g, pl=pl: None if g is None else affinity.translate(
                 affinity.rotate(affinity.scale(g, 1, -1 if pl.get("mirror") else 1, origin=(0, 0)),
                                 pl.get("rot", 0), origin=(0, 0)), pl.get("dx", 0), pl.get("dy", 0))
-            placed.append({**t, "pocket": mv(t["pocket"]), "notch": mv(t["notch"]), "foot": mv(t["foot"])})
+            placed.append({**t, "pocket": mv(t["pocket"]), "notch": mv(t["notch"]), "foot": mv(t["foot"]),
+                       "steps": [(mv(g), d) for g, d in t.get("steps", [])]})
         if cfg["label_on"]:
             cfg["label_free"] = True   # hand placement reserves no strip: put the text in a gap
         inner = rounded_rect(W - 2 * cfg["wall"] + 0.01, H - 2 * cfg["wall"] + 0.01, 1.0)
@@ -640,11 +665,21 @@ def main():
     cuts, accents = [], []
     for t in placed:
         cut = unary_union([t["pocket"]] + ([t["notch"]] if t["notch"] is not None else []))
-        z = top - t["depth"]
-        cuts.append(extrude(cut, z, top + 1))
-        if cfg["two_color"]:
-            cuts.append(extrude(cut, z - INLAY_T, z + 0.01))
-            accents.append(extrude(cut, z - INLAY_T, z))
+        levels, deep = [], cut
+        for win, d in t.get("steps", []):
+            # the cut runs 0.5 mm on into the deeper part (already empty), so no seam is left
+            levels.append((t["pocket"].intersection(win),
+                           unary_union([t["pocket"].intersection(win),
+                                        t["pocket"].buffer(-1.0).intersection(win.buffer(0.5))]), d))
+            deep = deep.difference(win)
+        if levels:      # clean vertices, so shared walls line up exactly
+            deep = deep.buffer(0)
+        for area, wide, d in [(deep, deep, t["depth"])] + levels:
+            z = top - d
+            cuts.append(extrude(wide, z, top + 1))
+            if cfg["two_color"]:
+                cuts.append(extrude(wide, z - INLAY_T, z + 0.01))
+                accents.append(extrude(area, z - INLAY_T, z))
 
     # ---- pieces: one bin, or a long bin cut at grid lines into printable pieces
     bed = BED_DUAL if cfg["two_color"] else BED_SINGLE
@@ -763,7 +798,8 @@ def main():
     pv_placed, pv_label, pv_pieces, pW, pH = placed, label_geom, (pieces if k > 1 else None), W, H
     if cfg.get("orient") == "vertical" and W > H:
         r90 = lambda g: None if g is None else affinity.rotate(g, -90, origin=(0, 0))
-        pv_placed = [{**t, "pocket": r90(t["pocket"]), "notch": r90(t["notch"]), "foot": r90(t["foot"])}
+        pv_placed = [{**t, "pocket": r90(t["pocket"]), "notch": r90(t["notch"]), "foot": r90(t["foot"]),
+                      "steps": [(r90(g), d) for g, d in t.get("steps", [])]}
                      for t in placed]
         pv_label = r90(label_geom) if label_geom is not None else None
         pv_pieces = [{**pc, "outline": r90(pc["outline"])} for pc in pv_pieces] if pv_pieces else None

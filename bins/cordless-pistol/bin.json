@@ -7,8 +7,16 @@
    "id": 0,
    "name": "Pistol driver",
    "depth": 20,
-   "thickness": 46,
-   "shape": "round"
+   "thickness": 34.5,
+   "shape": "round",
+   "edge_height": 14.6,
+   "steps": [
+    {
+     "side": "+y",
+     "length": 16,
+     "depth": 12
+    }
+   ]
   }
  ]
 }
