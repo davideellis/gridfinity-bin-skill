@@ -249,6 +249,10 @@ second holder it must balance on the label holder, otherwise it says to split it
 `_label-holder` (two-colour) and `_far-holder-N`. For short wrenches whose handles don't reach across
 two squares, set `"single_holder": true`: one holder, one square wide, under every wrench's balance
 point (summary: `balance_margin_mm`). The user wants this for full-length 9 mm and smaller.
+Offset (bent) wrenches: ask for a second photo of them standing on edge, trace the side outline
+(chrome breaks the auto trace: read the points off the rectified image) and give `profile`,
+`straight`, `end_widths` and `shift` per wrench (see the script header); allow `max_angle` 86.
+Neighbours nest by their real profiles, and adjacent holders merge into one 2-wide piece.
 User's measured handle thickness: full-length 12-20 = 6.5, 10-11 = 5.5, 4-9 = 4; stubbies 10-14 = 5,
 8-9 = 4, 7 and smaller = 3.5.
 

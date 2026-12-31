@@ -1,0 +1,74 @@
+{
+ "name": "offset-ratcheting-wrenches",
+ "area_units": [
+  6,
+  2
+ ],
+ "angle_deg": 86.0,
+ "holder_height_mm": 21.6,
+ "slot_floor_mm": 13.1,
+ "pieces": [
+  {
+   "file": "offset-ratcheting-wrenches_holder.3mf",
+   "col": 2,
+   "row": 0,
+   "rows": 2,
+   "cols": 2,
+   "kind": "label"
+  }
+ ],
+ "plastic_cm3": 135.8,
+ "free_squares": 0,
+ "balance_margin_mm": null,
+ "tallest_above_baseplate_mm": 32.2,
+ "notes": [],
+ "placement": [
+  {
+   "size": "3/8 - 5/16",
+   "L": 183.4,
+   "W": 21.3,
+   "t": 4.109999999999999,
+   "Wh": 9.1,
+   "th": 2.8,
+   "x_box_end": -95.75,
+   "yb": -20.415818527208256,
+   "z_b": 13.136912282202575
+  },
+  {
+   "size": "1/2 - 7/16",
+   "L": 212.9,
+   "W": 24.2,
+   "t": 3.37,
+   "Wh": 11.4,
+   "th": 3.5,
+   "x_box_end": -107.75,
+   "yb": -1.1462929581917933,
+   "z_b": 13.136912282202575
+  },
+  {
+   "size": "5/8 - 9/16",
+   "L": 240.1,
+   "W": 29.6,
+   "t": 4.85,
+   "Wh": 13.7,
+   "th": 4.3,
+   "x_box_end": -124.75,
+   "yb": 18.419200400956314,
+   "z_b": 13.136912282202575
+  }
+ ],
+ "wrenches": [
+  {
+   "size": "3/8 - 5/16",
+   "pitch_mm": 0
+  },
+  {
+   "size": "1/2 - 7/16",
+   "pitch_mm": 19.3
+  },
+  {
+   "size": "5/8 - 9/16",
+   "pitch_mm": 19.6
+  }
+ ]
+}
