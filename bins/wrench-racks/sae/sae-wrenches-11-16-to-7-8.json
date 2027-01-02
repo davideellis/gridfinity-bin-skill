@@ -4,7 +4,7 @@
  "max_angle": 70,
  "min_angle": 18,
  "angle": null,
- "single_holder": true,
+ "single_holder": false,
  "slot_capture": 0.55,
  "min_slot_depth": 4.5,
  "profile_margin": 1.5,
